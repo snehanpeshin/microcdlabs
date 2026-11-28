@@ -1,3 +1,4 @@
+import { mountToolAccount } from "../assets/tool-account.js";
 import { downloadText, safeFilename, sha256, toast } from "../assets/scientific-ui.js?v=2.1.0-beta.5";
 
 import { ANALYZER_RELEASE as APP_VERSION } from "../assets/tool-definitions.js?v=2.1.0-beta.5";
@@ -104,7 +105,7 @@ export function qualityFlags(raw,processed,metrics,options={}){
 function mean(values){return values.length?values.reduce((a,b)=>a+b,0)/values.length:NaN;}
 function sampleSD(values){if(values.length<2)return 0;const m=mean(values);return Math.sqrt(values.reduce((sum,v)=>sum+(v-m)**2,0)/(values.length-1));}
 
-if(typeof document!=="undefined")init();
+if(typeof document!=="undefined"){init();void mountToolAccount("analyzer");}
 
 export function createDemoRows(){return [0,1,2,4,6,8,10,12].map((time,index)=>({row:index+1,time,signal:[18,25,42,78,121,166,198,214][index],background:[12,12,13,13,14,14,15,15][index],control:[110,112,111,114,116,115,117,118][index],sampleId:"demo-low",replicateId:"rep-1"}));}
 

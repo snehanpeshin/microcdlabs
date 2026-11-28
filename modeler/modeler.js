@@ -1,3 +1,4 @@
+import { mountToolAccount } from "../assets/tool-account.js";
 import { APP_VERSION, bindDialog, downloadBlob, downloadText, safeFilename, setupTabs, toast } from "../assets/scientific-ui.js?v=2.2.0-beta.1";
 
 import { attachWellPattern } from "./well-pattern.js";
@@ -7,7 +8,7 @@ import { attachSolidWorkspace } from "./solid-workspace.js";
 
 export const PROJECT_SCHEMA = "microcd.modeler.project";
 export const PROJECT_VERSION = 2;
-const STORAGE_KEY = "microcd-modeler-autosave-v2";
+const GUEST_STORAGE_KEY = "microcd-modeler-autosave-v2";
 const SCALE = 6;
 export const CONNECTION_TOLERANCE_MM = 0.25;
 export const NEAR_CONNECTION_TOLERANCE_MM = 3;
@@ -277,9 +278,10 @@ export function engineeringEstimates(feature, inputs = {}) {
 function uid(prefix) { return `${prefix}-${globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2)}`; }
 function finite(value, fallback) { const number = Number(value); return Number.isFinite(number) ? number : fallback; }
 
-if (typeof document !== "undefined") init();
+if (typeof document !== "undefined") mountToolAccount("modeler").then(init);
 
-function init() {
+function init(accountId) {
+  const STORAGE_KEY = accountId ? GUEST_STORAGE_KEY + ":" + accountId : GUEST_STORAGE_KEY;
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("/modeler/sw.js").catch(() => {});
   setupTabs();
   const legacyFrame=document.querySelector("#canvas-3d iframe");

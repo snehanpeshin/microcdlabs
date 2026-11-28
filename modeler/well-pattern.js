@@ -1,17 +1,8 @@
 import { bindDialog, downloadText } from "../assets/scientific-ui.js?v=2.2.0-beta.1";
 import { createSolidView } from "./solid-view.js";
 
-export function wellCenters({ count, diameter, pitch, depth }, {canvas, stock}) {
-  if (!Number.isInteger(count) || count < 2 || count > 64) throw new Error("Choose 2–64 wells.");
-  if (![diameter, pitch, depth].every(v => Number.isFinite(v) && v >= 0.001)) throw new Error("Enter dimensions of at least 0.001 mm.");
-  if (depth > stock.thickness) throw new Error("Well depth exceeds stock thickness.");
-  if (pitch * Math.sin(Math.PI / count) <= diameter) throw new Error("Wells touch or overlap. Increase pitch or reduce well diameter.");
-  if (pitch + diameter > Math.min(canvas.width, canvas.height)) throw new Error("The pattern exceeds the design canvas.");
-  return Array.from({length: count}, (_, i) => {
-    const angle = 2 * Math.PI * i / count;
-    return {x: canvas.width / 2 + pitch * Math.cos(angle) / 2, y: canvas.height / 2 - pitch * Math.sin(angle) / 2};
-  });
-}
+import { wellCenters } from "./well-geometry.js";
+export { wellCenters };
 
 export function solidCraftPattern(dimensions, project) {
   const centers = wellCenters(dimensions, project);
@@ -84,6 +75,46 @@ export function attachWellPattern({getProject, makeFeature, apply}) {
   save.addEventListener("click", () => {
     if (draft) downloadText("radial-wells.solidcraft.json", JSON.stringify(solidCraftPattern(draft.dimensions,getProject()),null,2), "application/json");
   });
+
+  const cloud = dialog.querySelector("#cloud-wells");
+  const cloudResult = dialog.querySelector("#cloud-well-result");
+  const cloudButtons = [...cloud.querySelectorAll("[data-cloud-mode]")];
+  const endpoint = "/api/modeler/design";
+  opener.addEventListener("click", async () => {
+    try {
+      const response = await fetch(endpoint,{cache:"no-store"});
+      if (response.ok && response.headers.get("content-type")?.includes("application/json")) {
+        const config = await response.json();
+        cloud.hidden = !(config.service === "microcd-modeler-ai" && config.available === true);
+      }
+    } catch {cloud.hidden = true;}
+  }, {once:true});
+  for (const button of cloudButtons) button.addEventListener("click", async () => {
+    const mode = button.dataset.cloudMode;
+    const request = mode === "create" ? cloud.querySelector("input").value.trim() : "Minimize the pitch circle at the current minimum spacing.";
+    if (!request) {cloudResult.textContent = "Describe the pattern first.";return;}
+    const current = Object.fromEntries(fields.map(el => [el.dataset.well,el.valueAsNumber]));
+    const project = getProject();
+    const epoch = ++aiEpoch;
+    cloudButtons.forEach(el => el.disabled = true);
+    cloudResult.textContent = "Preparing a proposal…";
+    try {
+      const response = await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+        mode, request, current, width:project.canvas.width, height:project.canvas.height,
+        thickness:project.stock.thickness, minGap:Math.max(0.001,project.profile.minSpacing,project.profile.minWall)
+      })});
+      const result = await response.json();
+      if (epoch !== aiEpoch) return;
+      if (!response.ok) throw new Error(result.error || "Unable to generate a proposal.");
+      wellCenters(result.draft,project);
+      fields.forEach(el => {el.value = result.draft[el.dataset.well];});
+      refresh();
+      const span = d => Number((d.pitch + d.diameter).toFixed(3));
+      cloudResult.textContent = "Outer pattern diameter: "+span(current)+" → "+span(result.draft)+" mm. Review the preview before adding wells.";
+    } catch (error) {if(epoch === aiEpoch) cloudResult.textContent = error.message;}
+    finally {cloudButtons.forEach(el => el.disabled = false);if(epoch !== aiEpoch) cloudResult.textContent = "";}
+  });
+  fields.forEach(el => el.addEventListener("input", () => {cloudResult.textContent = "";}));
 
   const aiStatus = dialog.querySelector("#well-ai-status");
   const generate = dialog.querySelector("#well-generate");

@@ -1,8 +1,8 @@
-const CACHE = "microcd-modeler-v2.2.0-beta.1-wells";
+const CACHE = "microcd-modeler-v2.2.0-beta.1-tool-accounts";
 const CORE = [
   "/modeler/", "/modeler/index.html", "/modeler/workspace.css", "/modeler/modeler.js",
-  "/assets/tool-definitions.js", "/assets/scientific-ui.css", "/assets/scientific-ui.js",
-  "/modeler/solid-workspace.js", "/modeler/solid-worker.js", "/modeler/solid-geometry.js", "/modeler/sketch-profile.js", "/modeler/well-pattern.js",
+  "/assets/tool-account.js", "/assets/tool-definitions.js", "/assets/scientific-ui.css", "/assets/scientific-ui.js",
+  "/modeler/solid-workspace.js", "/modeler/solid-worker.js", "/modeler/solid-geometry.js", "/modeler/sketch-profile.js", "/modeler/well-pattern.js", "/modeler/well-geometry.js",
   "/modeler/solid-view.js", "/modeler/vendor/manifold-3.5.5/manifold.js", "/modeler/vendor/manifold-3.5.5/manifold.wasm",
   "/assets/product-design.css", "/modeler/icon-192.png", "/modeler/icon-512.png"
 ];
