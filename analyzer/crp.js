@@ -1,3 +1,6 @@
+import { mountToolAccount } from "../assets/tool-account.js";
+const accountId = await mountToolAccount("crp");
+const recordStore = accountId ? "microcd-crp-records:" + accountId : "microcd-crp-records";
 import { CRP_VERSION, imageSignal, combineSignals, interpolate, recordSnapshot } from './crp-core.js';
 const $ = id => document.getElementById(id);
 const state = { images: {}, regions: { sample: { x: .35, y: .5 }, reference: { x: .7, y: .5 } }, stream: null, signal: null, optical: null, result: null, records: [], selectedRecord: null, generation: { early: 0, endpoint: 0 }, saving: false };
@@ -136,7 +139,7 @@ function currentRecord() {
 let dbPromise;
 function database() {
   if (!dbPromise) dbPromise = new Promise((resolve, reject) => {
-    const request = indexedDB.open('microcd-crp-records', 1);
+    const request = indexedDB.open(recordStore, 1);
     request.onupgradeneeded = () => request.result.createObjectStore('records', { keyPath: 'id' });
     request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
     request.onblocked = () => reject(new Error('Close other analyzer tabs and try again.'));

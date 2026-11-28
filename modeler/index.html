@@ -30,7 +30,7 @@
         <button class="command" data-action="labops">Send to LabOps</button>
         <a class="command" href="/docs/modeler-quick-start.md" target="_blank">Help</a>
       </nav>
-      <div class="topbar__meta"><span class="status-badge status-badge--ruo">RUO</span><span class="version">v2.2.0-beta.1</span></div>
+      <div class="topbar__meta"><span data-tool-account></span><span class="status-badge status-badge--ruo">RUO</span><span class="version">v2.2.0-beta.1</span></div>
     </header>
 
     <main class="workspace" id="modeler-workspace"><h1 class="sr-only">Microfluidic Modeler — sketch and solid workspace</h1>
@@ -165,6 +165,13 @@
       </div>
       <div id="well-ai" hidden><label>Describe a radial pattern<input id="well-request" maxlength="700" placeholder="Eight 2 mm wells, 1 mm deep, on a 24 mm pitch circle"></label> <button class="button" id="well-generate">Draft with on-device AI</button></div>
       <p role="status" id="well-ai-status"></p>
+      <details id="cloud-wells" hidden><summary>OpenAI creator and footprint optimizer</summary>
+        <p>These actions send your request, pattern dimensions, spacing limit, and stock and canvas dimensions to OpenAI.</p>
+        <label>Describe the wells<input id="cloud-well-request" maxlength="700" placeholder="Eight 2 mm wells on a 24 mm pitch circle"></label>
+        <button type="button" class="button" data-cloud-mode="create">Draft pattern</button>
+        <button type="button" class="button" data-cloud-mode="optimize">Minimize pattern footprint</button>
+        <p role="status" id="cloud-well-result"></p>
+      </details>
       <canvas id="well-preview" tabindex="0" aria-label="Isolated well pattern preview. Drag or use arrow keys to orbit."></canvas>
       <p role="status" id="well-status"></p>
       <p>Apply places the wells at the center of your design. The SolidCraft script exports this pattern on its own blank.</p>
