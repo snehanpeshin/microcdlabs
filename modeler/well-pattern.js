@@ -79,10 +79,11 @@ export function attachWellPattern({getProject, makeFeature, apply}) {
   const cloud = dialog.querySelector("#cloud-wells");
   const cloudResult = dialog.querySelector("#cloud-well-result");
   const cloudButtons = [...cloud.querySelectorAll("[data-cloud-mode]")];
-  const endpoint = "/api/modeler/design";
+  const hosted = ["www.microcdlabs.com","microcdlabs.com"].includes(location.hostname);
+  const endpoint = hosted ? "https://labops.microcdlabs.com/api/tools/design" : "/api/modeler/design";
   opener.addEventListener("click", async () => {
     try {
-      const response = await fetch(endpoint,{cache:"no-store"});
+      const response = await fetch(endpoint,{credentials:"include",cache:"no-store"});
       if (response.ok && response.headers.get("content-type")?.includes("application/json")) {
         const config = await response.json();
         cloud.hidden = !(config.service === "microcd-modeler-ai" && config.available === true);
@@ -99,7 +100,7 @@ export function attachWellPattern({getProject, makeFeature, apply}) {
     cloudButtons.forEach(el => el.disabled = true);
     cloudResult.textContent = "Preparing a proposal…";
     try {
-      const response = await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+      const response = await fetch(endpoint,{credentials:"include",method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
         mode, request, current, width:project.canvas.width, height:project.canvas.height,
         thickness:project.stock.thickness, minGap:Math.max(0.001,project.profile.minSpacing,project.profile.minWall)
       })});
