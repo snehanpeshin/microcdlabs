@@ -7,7 +7,7 @@
 5. When a component is near another, choose **Auto-connect** in the canvas toolbar or **Fix now** on the validation issue to close the anchor gap exactly. **Focus** selects the affected components without changing geometry.
 6. For flow estimates, select a rectangular channel and choose either flow-rate or inlet-pressure control. Enter the inlet conditions plus density and dynamic viscosity. Optional diffusivity and surface tension enable Péclet and capillary numbers.
 7. The project autosaves in the current browser. Use **Save** for an explicit versioned JSON download and **Open** to restore it.
-8. Export SVG for supported 2D geometry, PNG for a snapshot, CSV for a feature list, or use the preserved 3D workspace for GLB.
+8. Choose **3D solid** to build the visible layout. Export STL in millimetres, or export SVG, PNG, or CSV from the sketch. The legacy workspace has its own GLB export.
 
 Keyboard: Escape cancels the active placement tool, Delete removes selected features, and Command/Ctrl+Z undoes. Layer visibility and locking are available in the project tree.
 
@@ -15,7 +15,15 @@ The fabrication profiles and design rules are editable starting assumptions, not
 
 ## First use and saving
 
-A blank project offers setup guidance; connection and geometry validation begins after adding components. Example is optional and illustrative. Loading it into an existing design requires confirmation. Tools directory attempts to save the current 2D project before leaving. If browser storage fails, download native JSON. Legacy 3D has its own independent save/GLB workflow; it is not synchronized with 2D. Browser exports are native JSON, SVG, PNG and CSV. STEP/DXF remain disabled. Native iOS capabilities must be checked separately.
+A blank project offers setup guidance; connection and geometry validation begins after adding components. Example is optional and illustrative. Loading it into an existing design requires confirmation. Tools directory attempts to save the current 2D project before leaving. If browser storage fails, download native JSON. The legacy GLB workspace saves separately.
+
+## Drawing a 3D solid
+
+1. Select **Sketch profile** and click the corners of a closed outline. Click **Finish sketch**, press Enter, or click the first corner again. Escape discards the unfinished outline.
+2. Select the profile in the project tree. In the Inspector, choose **Boss** to add material or **Pocket** to remove it. Set **Depth** in millimetres. **Edit corners** changes a vertex relative to the profile origin. The built-in channels, chambers, and ports use the same operations.
+3. Open **3D solid**. Stock thickness and edge margin control a rectangular blank fitted to the visible features. All visible layers share its top face. A cut starts at that face, clears any boss above it, and becomes a through-cut when it reaches the bottom.
+4. Drag to orbit, Shift-drag to pan, and scroll or pinch to zoom. Click a feature face to select it. The view buttons provide orthographic views and fit the whole part.
+5. Choose **Export STL**. Import the file in millimetres. The mesh uses a right-handed coordinate system with positive Z above the base and sketch Y pointing down. Curves are tessellated. Stock and feature edits persist in the native JSON and can be undone.
 
 ## Geometry checks (2.1.0-beta.3)
 

@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#101923">
   <meta name="description" content="MicroCD Labs Microfluidic Modeler beta for early research-use design and advisory checks.">
   <link rel="manifest" href="/modeler/manifest.webmanifest">
-  <link rel="stylesheet" href="/assets/scientific-ui.css?v=2.1.0-beta.3">
-  <link rel="stylesheet" href="/modeler/workspace.css?v=2.1.0-beta.3">
-  <link rel="canonical" href="https://www.microcdlabs.com/modeler/"><meta property="og:title" content="Microfluidic Modeler · MicroCD Labs"><meta property="og:description" content="Local 2D design with native JSON, SVG, PNG and CSV export; legacy 3D is a separate workspace."><meta property="og:image" content="https://www.microcdlabs.com/modeler/icon-512.png"><title>Microfluidic Modeler · MicroCD Labs</title>
+  <link rel="stylesheet" href="/assets/scientific-ui.css?v=2.2.0-beta.1">
+  <link rel="stylesheet" href="/modeler/workspace.css?v=2.2.0-beta.1">
+  <link rel="canonical" href="https://www.microcdlabs.com/modeler/"><meta property="og:title" content="Microfluidic Modeler · MicroCD Labs"><meta property="og:description" content="Sketch microfluidic layouts, edit 3D pockets and bosses, and export a solid STL in millimetres."><meta property="og:image" content="https://www.microcdlabs.com/modeler/icon-512.png"><title>Microfluidic Modeler · MicroCD Labs</title>
 <meta property="og:type" content="website"><meta property="og:url" content="https://www.microcdlabs.com/modeler/"><meta name="twitter:card" content="summary_large_image">
     <link rel="stylesheet" href="../assets/product-design.css?v=20261121b">
 </head>
@@ -30,13 +30,14 @@
         <button class="command" data-action="labops">Send to LabOps</button>
         <a class="command" href="/docs/modeler-quick-start.md" target="_blank">Help</a>
       </nav>
-      <div class="topbar__meta"><span class="status-badge status-badge--ruo">RUO</span><span class="version">v2.1.0-beta.3</span></div>
+      <div class="topbar__meta"><span class="status-badge status-badge--ruo">RUO</span><span class="version">v2.2.0-beta.1</span></div>
     </header>
 
-    <main class="workspace" id="modeler-workspace"><h1 class="sr-only">Microfluidic Modeler — 2D workspace</h1>
+    <main class="workspace" id="modeler-workspace"><h1 class="sr-only">Microfluidic Modeler — sketch and solid workspace</h1>
       <aside class="domain-toolbar" aria-label="Component tools">
         <strong>Tools</strong>
         <button class="tool is-active" data-tool="select" title="Select (V)"><span>↖</span>Select</button>
+        <button class="tool" data-component="sketch-profile" title="Draw a closed polygon"><span>⬠</span>Sketch profile</button>
         <button class="tool" data-component="straight-channel"><span>━</span>Channel</button>
         <button class="tool" data-component="curved-channel"><span>⌒</span>Curve</button>
         <button class="tool" data-component="serpentine"><span>≋</span>Serpentine</button>
@@ -57,12 +58,13 @@
       <section class="project-panel panel" aria-label="Project tree">
         <div class="panel__header"><h2>Project</h2><button class="icon-button" data-action="add-layer" title="Add layer">＋</button></div>
         <div class="project-name-row"><input id="project-name" aria-label="Project name" value="Untitled microfluidic project"><span id="save-state" class="help">Saved locally</span></div>
-        <details class="app-guide"><summary>First-use guide</summary><ol><li>Add components, then click the canvas to place them.</li><li>Select a feature to edit dimensions.</li><li>Review advisory geometry and connection checks.</li><li>Download native JSON for a portable backup. Legacy 3D is separate.</li></ol></details><div id="project-tree" class="project-tree" role="tree"></div>
+        <details class="app-guide"><summary>First-use guide</summary><ol><li>Add components, then click the canvas to place them.</li><li>Select a feature to edit dimensions.</li><li>Review advisory geometry and connection checks.</li><li>Open 3D solid to inspect pockets and bosses. Export STL for the solid or native JSON to keep editing.</li></ol></details><div id="project-tree" class="project-tree" role="tree"></div>
       </section>
 
       <section class="canvas-area">
         <div class="canvas-toolbar" aria-label="Canvas controls">
           <span id="active-tool" class="status-badge">Select</span>
+          <span id="sketch-actions" hidden><button type="button" id="finish-sketch" class="icon-button" disabled>Finish sketch</button> <button type="button" id="cancel-sketch" class="icon-button">Cancel</button></span>
           <button class="icon-button" data-action="duplicate" disabled>Duplicate</button>
           <button class="icon-button" data-action="mirror" disabled>Mirror</button>
           <button class="icon-button" data-action="pattern" disabled>Pattern</button>
@@ -77,16 +79,41 @@
         </div>
         <div class="tabs" role="tablist" aria-label="Canvas modes">
           <button class="tab" role="tab" aria-selected="true" aria-controls="canvas-2d">2D design</button>
+          <button id="solid" class="tab" role="tab" aria-selected="false" aria-controls="solid-panel" tabindex="-1">3D solid</button>
           <button class="tab" role="tab" aria-selected="false" aria-controls="canvas-3d" tabindex="-1">Legacy 3D preview</button>
         </div>
         <div id="canvas-2d" class="tab-panel canvas-stage" role="tabpanel">
           <svg id="design-canvas" viewBox="0 0 1200 720" role="application" aria-label="Microfluidic design canvas. Choose a component then click to place it.">
             <defs><pattern id="small-grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M 20 0 L 0 0 0 20" fill="none" stroke="#dce6e7" stroke-width="1"/></pattern><pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse"><rect width="100" height="100" fill="url(#small-grid)"/><path d="M 100 0 L 0 0 0 100" fill="none" stroke="#bdcdcf" stroke-width="1.3"/></pattern></defs>
             <rect class="grid-background" width="1200" height="720" fill="url(#grid)"/>
-            <g id="geometry-layer"></g><g id="selection-layer"></g>
+            <g id="geometry-layer"></g><g id="selection-layer"></g><g id="sketch-overlay" pointer-events="none"></g>
           </svg>
           <div class="canvas-hint"><span><i class="connection-dot connection-dot--connected"></i><span id="connected-threshold">Connected ≤ 0.25 mm</span></span><span><i class="connection-dot connection-dot--near"></i><span id="near-threshold">Near: 0.25–3 mm</span></span><span><i class="connection-dot connection-dot--separate"></i><span id="separate-threshold">Separate &gt; 3 mm</span></span></div>
         </div>
+        <section id="solid-panel" class="tab-panel solid-stage" role="tabpanel" aria-label="3D solid" hidden>
+          <div class="solid-stock">
+            <label>Stock thickness (mm)<input data-stock="thickness" type="number" min="0.001" step="any" value="3"></label>
+            <label>Edge margin (mm)<input data-stock="margin" type="number" min="0.001" step="any" value="4"></label>
+            <button type="button" class="button button-primary" data-solid-download disabled>Export STL</button>
+          </div>
+          <div class="solid-viewport">
+            <canvas tabindex="0" aria-label="3D solid. Use arrow keys or drag to orbit, scroll to zoom, or use the view buttons. Select a pocket or boss to edit it."></canvas>
+            <div class="solid-viewbar" role="group" aria-label="3D camera">
+              <button type="button" data-solid-camera="iso" title="Fit isometric view">Iso / Fit</button>
+              <button type="button" data-solid-camera="top">Top</button>
+              <button type="button" data-solid-camera="front">Front</button>
+              <button type="button" data-solid-camera="right">Right</button>
+              <button type="button" data-solid-zoom="1.35" aria-label="Zoom in">+</button>
+              <button type="button" data-solid-zoom="0.74" aria-label="Zoom out">−</button>
+            </div>
+          </div>
+          <div class="solid-feedback">
+            <output data-solid-status aria-live="polite">Add a component to build a solid.</output>
+            <button type="button" class="icon-button" data-solid-example>Load example</button>
+            <button type="button" class="icon-button" data-solid-retry hidden>Retry build</button>
+            <small data-solid-hint>Drag to orbit · Shift-drag to pan · Scroll or pinch to zoom. Click a feature to edit.</small>
+          </div>
+        </section>
         <div id="canvas-3d" class="tab-panel legacy-stage" role="tabpanel" hidden>
           <div class="legacy-notice"><strong>Legacy 3D geometry workspace</strong><span>Preserved without modification. Save its GLB separately; it does not synchronize with the 2D beta project.</span></div>
           <iframe title="Legacy 3D geometry workspace" loading="lazy" data-src="/modeler/core.html"></iframe>
@@ -126,7 +153,7 @@
   </div>
 
   <input aria-label="Import native project JSON" id="project-file" class="sr-only" type="file" accept="application/json,.json">
-  <dialog id="export-dialog" class="dialog" aria-labelledby="export-title"><div class="dialog__header"><h2 id="export-title">Export project</h2><button class="icon-button" data-dialog-close aria-label="Close">×</button></div><div class="dialog__body export-grid"><button class="button" data-export="json">Native JSON</button><button class="button" data-export="svg">SVG geometry</button><button class="button" data-export="png">PNG snapshot</button><button class="button" data-export="csv">CSV feature list</button><button class="button" data-export="glb">Open legacy GLB workspace</button><button class="button" disabled title="The current kernel cannot guarantee a valid solid interchange file.">STEP / DXF — roadmap</button></div><div class="dialog__footer"><button class="button" data-dialog-close>Close</button></div></dialog>
-  <script type="module" src="/modeler/modeler.js?v=2.1.0-beta.3-handoff"></script>
+  <dialog id="export-dialog" class="dialog" aria-labelledby="export-title"><div class="dialog__header"><h2 id="export-title">Export project</h2><button class="icon-button" data-dialog-close aria-label="Close">×</button></div><div class="dialog__body export-grid"><button class="button" data-export="json">Native JSON</button><button class="button" data-export="svg">SVG geometry</button><button class="button" data-export="png">PNG snapshot</button><button class="button" data-export="csv">CSV feature list</button><button class="button" data-export="stl">3D solid · STL (mm)</button><button class="button" data-export="glb">Open legacy GLB workspace</button><button class="button" disabled title="The current kernel cannot guarantee a valid solid interchange file.">STEP / DXF — roadmap</button></div><div class="dialog__footer"><button class="button" data-dialog-close>Close</button></div></dialog>
+  <script type="module" src="/modeler/modeler.js?v=2.2.0-beta.1"></script>
 </body>
 </html>

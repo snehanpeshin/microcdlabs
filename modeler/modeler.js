@@ -1,4 +1,8 @@
-import { APP_VERSION, bindDialog, downloadBlob, downloadText, safeFilename, setupTabs, toast } from "../assets/scientific-ui.js?v=2.1.0-beta.3";
+import { APP_VERSION, bindDialog, downloadBlob, downloadText, safeFilename, setupTabs, toast } from "../assets/scientific-ui.js?v=2.2.0-beta.1";
+
+import { channelPaths, sketchCornerRadius, validateOutline } from "./sketch-profile.js";
+import { DEFAULT_STOCK } from "./solid-geometry.js";
+import { attachSolidWorkspace } from "./solid-workspace.js";
 
 export const PROJECT_SCHEMA = "microcd.modeler.project";
 export const PROJECT_VERSION = 2;
@@ -8,6 +12,7 @@ export const CONNECTION_TOLERANCE_MM = 0.25;
 export const NEAR_CONNECTION_TOLERANCE_MM = 3;
 
 export const COMPONENTS = {
+  "sketch-profile": { name: "Sketch profile", depth: 1 },
   "straight-channel": { name: "Straight channel", length: 30, width: 1, depth: .2 },
   "curved-channel": { name: "Curved channel", length: 30, width: 1, depth: .2, radius: 8 },
   serpentine: { name: "Serpentine", length: 60, width: 1, depth: .2, turns: 4 },
@@ -42,7 +47,7 @@ export function createProject(name = "Untitled microfluidic project") {
     createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), units: "mm",
     canvas: { width: 200, height: 120, grid: .5, snap: true, connectionTolerance: CONNECTION_TOLERANCE_MM, nearConnectionTolerance: NEAR_CONNECTION_TOLERANCE_MM },
     layers: [{ id: uid("layer"), name: "Flow layer", visible: true, locked: false }],
-    features: [], profile: { ...DEFAULT_PROFILE }, engineering: {
+    stock: { ...DEFAULT_STOCK }, features: [], profile: { ...DEFAULT_PROFILE }, engineering: {
       inputMode: "flow", flowRateUlMin: "", inletPressureKPa: "", outletPressureKPa: "0",
       densityKgM3: "1000", viscosityPaS: "0.001", diffusivityUm2S: "", surfaceTensionMnM: ""
     }
@@ -73,12 +78,14 @@ export function migrateProject(input) {
 export function normalizeProject(input) {
   if (input.schema !== PROJECT_SCHEMA) throw new Error("Unrecognized project schema.");
   const project = createProject(input.name);
-  Object.assign(project, input, { version: PROJECT_VERSION });
-  project.layers = Array.isArray(input.layers) && input.layers.length ? input.layers.map((layer) => ({ id: String(layer.id), name: String(layer.name || "Layer"), visible: layer.visible !== false, locked: Boolean(layer.locked) })) : project.layers;
+  const { canvas, engineering, layers } = project;
+  Object.assign(project, input, { version: PROJECT_VERSION, appVersion: APP_VERSION });
+  project.stock = { ...DEFAULT_STOCK, ...input.stock };
+  project.layers = Array.isArray(input.layers) && input.layers.length ? input.layers.map((layer) => ({ id: String(layer.id), name: String(layer.name || "Layer"), visible: layer.visible !== false, locked: Boolean(layer.locked) })) : layers;
   project.features = (input.features || []).map((feature) => normalizeFeature(feature, project.layers[0].id));
-  project.canvas = { ...project.canvas, ...(input.canvas || {}) };
+  project.canvas = { ...canvas, ...(input.canvas || {}) };
   project.profile = { ...DEFAULT_PROFILE, ...(input.profile || {}) };
-  project.engineering = { ...project.engineering, ...(input.engineering || {}) };
+  project.engineering = { ...engineering, ...(input.engineering || {}) };
   return project;
 }
 
@@ -86,20 +93,32 @@ export function makeFeature(type, position, layerId) {
   const definition = COMPONENTS[type];
   if (!definition) throw new Error(`Unknown component type: ${type}`);
   const { name, ...parameters } = definition;
-  return { id: uid("feature"), name, type, position: { x: position.x, y: position.y }, rotation: 0, layerId, parameters };
+  const profile = type === "sketch-profile" ? { points: [[-4, -3], [4, -3], [0, 4]] } : {};
+  return { id: uid("feature"), name, type, ...profile, operation: type === "sketch-profile" ? "boss" : "cut", position: { x: position.x, y: position.y }, rotation: 0, layerId, parameters };
 }
 
 function normalizeFeature(feature, layerId) {
   const definition = COMPONENTS[feature.type] || COMPONENTS["straight-channel"];
   const { name, ...defaults } = definition;
+  if (feature.type === "sketch-profile") {
+    const issue = validateOutline(feature.points);
+    if (issue) throw new Error(`Invalid sketch profile. ${issue}`);
+  }
   return {
+    ...(feature.type === "sketch-profile" ? { points: feature.points.map(p => [...p]) } : {}),
     id: String(feature.id || uid("feature")), name: String(feature.name || name), type: COMPONENTS[feature.type] ? feature.type : "straight-channel",
     position: { x: finite(feature.position?.x, 20), y: finite(feature.position?.y, 20) }, rotation: finite(feature.rotation, 0),
+    operation: feature.operation === "boss" ? "boss" : "cut",
     layerId: String(feature.layerId || layerId), parameters: { ...defaults, ...(feature.parameters || {}) }
   };
 }
 
 function localFeatureBounds(feature) {
+  if (feature.type === "sketch-profile") {
+    const xs = feature.points.map(p => p[0]), ys = feature.points.map(p => p[1]);
+    const x = Math.min(...xs), y = Math.min(...ys);
+    return { x: feature.position.x + x, y: feature.position.y + y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+  }
   const p = feature.parameters;
   if (["inlet", "outlet", "circular-chamber"].includes(feature.type)) {
     const d = finite(p.diameter, 0); return { x: feature.position.x - d / 2, y: feature.position.y - d / 2, width: d, height: d };
@@ -135,7 +154,8 @@ function rotatePoint(point, degrees) {
 export function connectionAnchors(feature) {
   const p = feature.parameters; const length = finite(p.length, 10); const width = finite(p.width, 8); const diameter = finite(p.diameter, 0);
   let local;
-  if (["inlet", "outlet"].includes(feature.type)) local = [{ role: "center", x: 0, y: 0 }];
+  if (feature.type === "sketch-profile") local = feature.points.map(([x, y], i) => ({ role: `corner ${i + 1}`, x, y }));
+  else if (["inlet", "outlet"].includes(feature.type)) local = [{ role: "center", x: 0, y: 0 }];
   else if (feature.type === "circular-chamber") {
     const radius = diameter / 2; local = [{ role: "left", x: -radius, y: 0 }, { role: "right", x: radius, y: 0 }, { role: "top", x: 0, y: -radius }, { role: "bottom", x: 0, y: radius }];
   } else if (feature.type === "t-junction") local = [{ role: "left", x: -length / 2, y: -length / 4 }, { role: "right", x: length / 2, y: -length / 4 }, { role: "branch", x: 0, y: length / 4 }];
@@ -272,6 +292,8 @@ function init() {
 
   let project = recoverProject(); let selected = new Set(); let activeType = null; let history = []; let future = []; let dragging = null;
   const canvas = document.querySelector("#design-canvas"); const geometry = document.querySelector("#geometry-layer"); const selectionLayer = document.querySelector("#selection-layer");
+  let sketchPoints = [];
+  const sketchActions = document.querySelector("#sketch-actions");
   const projectTree = document.querySelector("#project-tree"); const inspector = document.querySelector("#inspector-body");
   const projectName = document.querySelector("#project-name"); const exportDialog = document.querySelector("#export-dialog");
   document.querySelector('[data-action="labops"]').addEventListener("click", () => {
@@ -282,12 +304,20 @@ function init() {
   bindDialog(exportDialog, [document.querySelector('[data-action="export"]')]);
   document.querySelector(".version").textContent = `v${APP_VERSION}`;
 
+  const solid = attachSolidWorkspace({
+    getProject: () => project,
+    getSelection: () => selected,
+    selectFeature: id => { selected = new Set(id ? [id] : []); render(); },
+    changeStock: (key, value) => mutate(() => { project.stock[key] = value; }, "Stock updated"),
+    loadExample: () => runAction("example")
+  });
+
   function recoverProject() {
     try { const saved = localStorage.getItem(STORAGE_KEY); return saved ? migrateProject(JSON.parse(saved)) : createProject(); }
     catch { return createProject(); }
   }
   function snapshot() { history.push(JSON.stringify(project)); if (history.length > 80) history.shift(); future = []; }
-  function commit(message) { project.updatedAt = new Date().toISOString(); try {localStorage.setItem(STORAGE_KEY,JSON.stringify(project)); document.querySelector("#save-state").textContent="Autosaved just now";} catch {document.querySelector("#save-state").textContent="Not saved — download JSON";toast("Storage unavailable. Download native JSON before leaving.","error");} updateHistoryButtons(); render(); if (message) toast(message); }
+  function commit(message) { project.appVersion = APP_VERSION; project.updatedAt = new Date().toISOString(); try {localStorage.setItem(STORAGE_KEY,JSON.stringify(project)); document.querySelector("#save-state").textContent="Autosaved just now";} catch {document.querySelector("#save-state").textContent="Not saved — download JSON";toast("Storage unavailable. Download native JSON before leaving.","error");} updateHistoryButtons(); render(); if (message) toast(message); }
   function mutate(action, message) { snapshot(); action(); commit(message); }
   function updateHistoryButtons() { document.querySelector('[data-action="undo"]').disabled = !history.length; document.querySelector('[data-action="redo"]').disabled = !future.length; }
   function currentLayer() { return project.layers.find((layer) => !layer.locked) || project.layers[0]; }
@@ -298,6 +328,8 @@ function init() {
     projectName.value = project.name; document.querySelector("#grid-size").value = String(project.canvas.grid); document.querySelector("#snap-enabled").checked = project.canvas.snap;
     geometry.replaceChildren(...project.features.map(renderFeature)); renderConnectionGuide();
     renderTree(); renderInspector(); renderIssues(); renderEstimates();
+    drawSketch();
+    solid.sync();
     document.querySelector("#selection-count").textContent = selected.size ? `${selected.size} selected` : "None";
     document.querySelectorAll('[data-action="duplicate"],[data-action="mirror"],[data-action="pattern"],[data-action="delete"]').forEach((button) => { button.disabled = !selected.size; });
   }
@@ -331,13 +363,20 @@ function init() {
   function renderFeature(feature) {
     const layer = project.layers.find((item) => item.id === feature.layerId); const p = feature.parameters; const ns = "http://www.w3.org/2000/svg";
     const group = document.createElementNS(ns, "g"); group.dataset.id = feature.id; group.setAttribute("transform", `translate(${feature.position.x * SCALE} ${feature.position.y * SCALE}) rotate(${feature.rotation || 0})`); if (!layer?.visible) group.setAttribute("display", "none");
+    const paths = channelPaths(feature);
     let shape;
-    if (["inlet", "outlet", "circular-chamber"].includes(feature.type)) { shape = document.createElementNS(ns, "circle"); shape.setAttribute("r", String(p.diameter * SCALE / 2)); shape.classList.add("port"); }
-    else if (feature.type === "curved-channel") { shape = document.createElementNS(ns, "path"); const r = p.radius * SCALE; shape.setAttribute("d", `M ${-p.length*SCALE/2} 0 Q 0 ${-r} ${p.length*SCALE/2} 0`); shape.setAttribute("fill", "none"); shape.setAttribute("stroke-width", String(Math.max(p.width*SCALE,3))); }
-    else if (feature.type === "serpentine") { shape = document.createElementNS(ns, "path"); const l=p.length*SCALE/2, amp=12*SCALE/2; shape.setAttribute("d", `M ${-l} 0 C ${-l*.7} ${-amp},${-l*.3} ${amp},0 0 C ${l*.3} ${-amp},${l*.7} ${amp},${l} 0`); shape.setAttribute("fill", "none"); shape.setAttribute("stroke-width", String(Math.max(p.width*SCALE,3))); }
-    else if (feature.type === "t-junction") { shape = document.createElementNS(ns, "path"); const l=p.length*SCALE/2; shape.setAttribute("d", `M ${-l} ${-l/2} H ${l} M 0 ${-l/2} V ${l/2}`); shape.setAttribute("fill", "none"); shape.setAttribute("stroke-width", String(Math.max(p.width*SCALE,3))); }
-    else if (feature.type === "y-junction") { shape = document.createElementNS(ns, "path"); const l=p.length*SCALE/2; shape.setAttribute("d", `M 0 ${l/2} V 0 M 0 0 L ${-l} ${-l/2} M 0 0 L ${l} ${-l/2}`); shape.setAttribute("fill", "none"); shape.setAttribute("stroke-width", String(Math.max(p.width*SCALE,3))); }
-    else { shape = document.createElementNS(ns, "rect"); const b=localFeatureBounds({ ...feature, position:{x:0,y:0} }); shape.setAttribute("x", String(b.x*SCALE)); shape.setAttribute("y", String(b.y*SCALE)); shape.setAttribute("width", String(b.width*SCALE)); shape.setAttribute("height", String(b.height*SCALE)); shape.setAttribute("rx", feature.type.includes("channel") ? "4" : "8"); }
+    if (feature.type === "sketch-profile") {
+      shape = document.createElementNS(ns, "polygon");
+      shape.setAttribute("points", feature.points.map(([x, y]) => `${x * SCALE},${y * SCALE}`).join(" "));
+    }
+    else if (["inlet", "outlet", "circular-chamber"].includes(feature.type)) { shape = document.createElementNS(ns, "circle"); shape.setAttribute("r", String(p.diameter * SCALE / 2)); shape.classList.add("port"); }
+    else if (paths) {
+      shape = document.createElementNS(ns, "path");
+      shape.setAttribute("d", paths.map(path => path.map(([x, y], i) => `${i ? "L" : "M"} ${x * SCALE} ${y * SCALE}`).join(" ")).join(" "));
+      shape.classList.add("feature-line");
+      shape.style.strokeWidth = String(Number(p.width) * SCALE);
+    }
+    else { shape = document.createElementNS(ns, "rect"); const b=localFeatureBounds({ ...feature, position:{x:0,y:0} }); shape.setAttribute("x", String(b.x*SCALE)); shape.setAttribute("y", String(b.y*SCALE)); shape.setAttribute("width", String(b.width*SCALE)); shape.setAttribute("height", String(b.height*SCALE)); shape.setAttribute("rx", String(sketchCornerRadius(feature.type) * SCALE)); }
     shape.classList.add("feature-shape"); if (selected.has(feature.id)) shape.classList.add("is-selected");
     shape.setAttribute("tabindex", "0"); shape.setAttribute("role", "button"); shape.setAttribute("aria-label", feature.name);
     group.append(shape); return group;
@@ -350,9 +389,37 @@ function init() {
     const features = project.features.filter((feature) => selected.has(feature.id));
     if (features.length !== 1) { inspector.innerHTML = `<div class="empty-state">${features.length ? "Multiple features selected. Use toolbar commands for group operations." : "Select a feature to edit dimensions and parameters."}</div>`; return; }
     const feature = features[0]; const fields = Object.entries(feature.parameters).map(([key,value]) => `<label class="field">${labelize(key)} <input data-param="${key}" type="number" step="0.01" value="${Number(value)}"><span class="help">${["turns","angle"].includes(key) ? (key === "angle" ? "degrees" : "count") : project.units}</span></label>`).join("");
+    const vertices = feature.type === "sketch-profile" ? `<details class="sketch-vertices"><summary>Edit corners (local mm)</summary>${feature.points.map((point, i) => `<div class="field-row">${point.map((v, a) => `<label class="field">${i + 1} · ${a ? "Y" : "X"}<input type="number" step="any" data-vertex="${i}" data-axis="${a}" value="${v}"></label>`).join("")}</div>`).join("")}</details>` : "";
     const b=featureBounds(feature),depth=Number(feature.parameters.depth)||0,area=b.width*b.height,volume=area*depth;
-    inspector.innerHTML = `<section class="inspector-section"><h3>Identity</h3><label class="field">Name<input data-feature-field="name" value="${escapeHtml(feature.name)}"></label><label class="field">Type<input value="${escapeHtml(feature.type)}" disabled></label><label class="field">Layer<select data-feature-field="layerId">${project.layers.map((l)=>`<option value="${l.id}" ${l.id===feature.layerId?'selected':''}>${escapeHtml(l.name)}</option>`).join("")}</select></label></section><section class="inspector-section"><h3>Position</h3><div class="field-row"><label class="field">X<input data-position="x" type="number" step="0.1" value="${feature.position.x}"></label><label class="field">Y<input data-position="y" type="number" step="0.1" value="${feature.position.y}"></label></div><label class="field">Rotation<input data-feature-field="rotation" type="number" step="1" value="${feature.rotation}"><span class="help">degrees</span></label></section><section class="inspector-section"><h3>Dimensions</h3>${fields}</section><section class="inspector-section"><h3>Measurements</h3><p>Length: ${formatNumber(feature.parameters.length||b.width)} mm<br>Diameter: ${feature.parameters.diameter?`${formatNumber(feature.parameters.diameter)} mm`:"Not applicable"}<br>Bounding-box area: ${formatNumber(area)} mm²<br>Bounding volume: ${depth>0?`${formatNumber(volume)} µL`:"Not calculated — depth required"}</p></section>`;
+    inspector.innerHTML = `<section class="inspector-section"><h3>Identity</h3><label class="field">Name<input data-feature-field="name" value="${escapeHtml(feature.name)}"></label><label class="field">Type<input value="${escapeHtml(feature.type)}" disabled></label><label class="field">Layer<select data-feature-field="layerId">${project.layers.map((l)=>`<option value="${l.id}" ${l.id===feature.layerId?'selected':''}>${escapeHtml(l.name)}</option>`).join("")}</select></label></section><section class="inspector-section"><h3>Position</h3><div class="field-row"><label class="field">X<input data-position="x" type="number" step="0.1" value="${feature.position.x}"></label><label class="field">Y<input data-position="y" type="number" step="0.1" value="${feature.position.y}"></label></div><label class="field">Rotation<input data-feature-field="rotation" type="number" step="1" value="${feature.rotation}"><span class="help">degrees</span></label></section><section class="inspector-section"><h3>Dimensions</h3>${fields}<label class="field">Solid operation<select data-feature-field="operation"><option value="cut" ${feature.operation !== "boss" ? "selected" : ""}>Pocket · cut down</option><option value="boss" ${feature.operation === "boss" ? "selected" : ""}>Boss · raise up</option></select></label>${vertices}</section><section class="inspector-section"><h3>Measurements</h3><p>Length: ${formatNumber(feature.parameters.length||b.width)} mm<br>Diameter: ${feature.parameters.diameter?`${formatNumber(feature.parameters.diameter)} mm`:"Not applicable"}<br>Bounding-box area: ${formatNumber(area)} mm²<br>Bounding volume: ${depth>0?`${formatNumber(volume)} µL`:"Not calculated — depth required"}</p></section>`;
   }
+  function drawSketch() {
+    const g = document.querySelector("#sketch-overlay");
+    g.replaceChildren();
+    sketchActions.hidden = activeType !== "sketch-profile";
+    document.querySelector("#finish-sketch").disabled = sketchPoints.length < 3;
+    if (!sketchPoints.length) return;
+    const ns = "http://www.w3.org/2000/svg";
+    const line = document.createElementNS(ns, "polyline");
+    line.setAttribute("points", sketchPoints.map(([x,y]) => `${x*SCALE},${y*SCALE}`).join(" "));
+    g.append(line);
+    sketchPoints.forEach(([x, y], i) => {
+      const point = document.createElementNS(ns, "circle");
+      point.setAttribute("cx", x*SCALE); point.setAttribute("cy", y*SCALE);
+      point.setAttribute("r", i ? 3 : 5); g.append(point);
+    });
+  }
+  function finishSketch() {
+    const issue = validateOutline(sketchPoints), layer = currentLayer();
+    if (issue || layer.locked || !layer.visible) { toast(issue || "Choose a visible, unlocked layer.", "error"); return; }
+    const center = [0,1].map(axis => sketchPoints.reduce((sum,p) => sum + p[axis], 0) / sketchPoints.length);
+    const profile = makeFeature("sketch-profile", {x:center[0], y:center[1]}, layer.id);
+    profile.points = sketchPoints.map(([x,y]) => [x-center[0], y-center[1]]);
+    document.querySelector('[data-tool="select"]').click();
+    mutate(() => { project.features.push(profile); selected = new Set([profile.id]); }, "Closed profile added");
+  }
+  document.querySelector("#finish-sketch").addEventListener("click", finishSketch);
+  document.querySelector("#cancel-sketch").addEventListener("click", () => document.querySelector('[data-tool="select"]').click());
   function renderIssues() {
     document.querySelectorAll("[data-profile]").forEach(input=>input.value=project.profile[input.dataset.profile]);
     document.querySelectorAll("[data-canvas]").forEach(input=>input.value=project.canvas[input.dataset.canvas]);
@@ -375,13 +442,18 @@ function init() {
   }
 
   document.addEventListener("click", (event) => {
-    const componentButton=event.target.closest("[data-component]"); if(componentButton){activeType=componentButton.dataset.component;document.querySelectorAll(".tool").forEach((b)=>b.classList.toggle("is-active",b===componentButton));document.querySelector("#active-tool").textContent=`Place ${COMPONENTS[activeType].name}`;return;}
-    const selectButton=event.target.closest("[data-tool=select]"); if(selectButton){activeType=null;document.querySelectorAll(".tool").forEach((b)=>b.classList.toggle("is-active",b===selectButton));document.querySelector("#active-tool").textContent="Select";}
+    const componentButton=event.target.closest("[data-component]"); if(componentButton){document.querySelector('[aria-controls="canvas-2d"]').click();activeType=componentButton.dataset.component;sketchPoints=[];drawSketch();document.querySelectorAll(".tool").forEach((b)=>b.classList.toggle("is-active",b===componentButton));document.querySelector("#active-tool").textContent=activeType === "sketch-profile" ? "Click sketch corners" : `Place ${COMPONENTS[activeType].name}`;return;}
+    const selectButton=event.target.closest("[data-tool=select]"); if(selectButton){activeType=null;sketchPoints=[];drawSketch();document.querySelectorAll(".tool").forEach((b)=>b.classList.toggle("is-active",b===selectButton));document.querySelector("#active-tool").textContent="Select";}
     const treeSelection=event.target.closest("[data-select]"); if(treeSelection){selected=new Set([treeSelection.dataset.select]);render();}
     const visibility=event.target.closest("[data-layer-visible]"); if(visibility) mutate(()=>{const l=project.layers.find(x=>x.id===visibility.dataset.layerVisible);l.visible=!l.visible;},"Layer visibility updated");
     const lock=event.target.closest("[data-layer-lock]"); if(lock) mutate(()=>{const l=project.layers.find(x=>x.id===lock.dataset.layerLock);l.locked=!l.locked;},"Layer lock updated");
   });
   canvas.addEventListener("pointerdown", (event) => {
+    if (activeType === "sketch-profile") {
+      const {x, y} = svgPoint(event);
+      if (sketchPoints.length >= 3 && Math.hypot(x-sketchPoints[0][0], y-sketchPoints[0][1]) < Math.max(.3, project.canvas.grid)) { finishSketch(); return; }
+      sketchPoints.push([x,y]); drawSketch(); return;
+    }
     const featureEl=event.target.closest("[data-id]");
     if(activeType && !featureEl){const layer=currentLayer();if(layer.locked){toast("Unlock a layer before placing features.","error");return;}const point=svgPoint(event);mutate(()=>{const feature=makeFeature(activeType,point,layer.id);project.features.push(feature);selected=new Set([feature.id]);},`${COMPONENTS[activeType].name} added`);return;}
     if(featureEl){const id=featureEl.dataset.id;if(event.shiftKey){selected.has(id)?selected.delete(id):selected.add(id);}else if(!selected.has(id))selected=new Set([id]);const feature=project.features.find(x=>x.id===id);const layer=project.layers.find(x=>x.id===feature.layerId);if(!layer.locked){snapshot();dragging={start:svgPoint(event),positions:new Map(project.features.filter(x=>selected.has(x.id)).map(x=>[x.id,{...x.position}]))};canvas.setPointerCapture(event.pointerId);}render();}
@@ -397,14 +469,22 @@ function init() {
     if(event.target.dataset.canvas){const key=event.target.dataset.canvas;const value=Number(event.target.value);if(!(value>0)){toast("Connection distances must be positive.","error");render();return;}mutate(()=>{project.canvas[key]=key==="nearConnectionTolerance"?Math.max(value,project.canvas.connectionTolerance):Math.min(value,project.canvas.nearConnectionTolerance);},"Connection guidance updated");return;}
     if(event.target.id==="profile-preset"){const preset=PROFILES[event.target.value];if(preset)mutate(()=>project.profile={...preset},"Fabrication starting defaults loaded");return;}
     const feature=project.features.find(x=>selected.has(x.id)); if(!feature)return;
+    if (event.target.hasAttribute("data-vertex") && feature.type === "sketch-profile") {
+      const points = feature.points.map(p => [...p]);
+      points[Number(event.target.dataset.vertex)][Number(event.target.dataset.axis)] = event.target.valueAsNumber;
+      const issue = validateOutline(points);
+      if (issue) { toast(issue, "error"); renderInspector(); return; }
+      mutate(() => { feature.points = points; }, "Sketch corner updated"); return;
+    }
     if(event.target.dataset.param) mutate(()=>feature.parameters[event.target.dataset.param]=Number(event.target.value),"Dimension updated");
     if(event.target.dataset.position) mutate(()=>feature.position[event.target.dataset.position]=Number(event.target.value),"Position updated");
     if(event.target.dataset.featureField) mutate(()=>feature[event.target.dataset.featureField]=event.target.type==="number"?Number(event.target.value):event.target.value,"Property updated");
     if(event.target.dataset.engineering) mutate(()=>project.engineering[event.target.dataset.engineering]=event.target.value);
   });
-  document.addEventListener("keydown",(event)=>{if(["INPUT","TEXTAREA","SELECT"].includes(event.target.tagName))return;if(event.key==="Escape"){activeType=null;selected.clear();document.querySelector('[data-tool="select"]').click();render();}if((event.key==="Delete"||event.key==="Backspace")&&selected.size)runAction("delete");if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="z"){event.preventDefault();runAction(event.shiftKey?"redo":"undo");}});
+  document.addEventListener("keydown",(event)=>{if(["INPUT","TEXTAREA","SELECT"].includes(event.target.tagName))return;if(event.key==="Enter" && activeType==="sketch-profile" && !document.querySelector("#canvas-2d").hidden){event.preventDefault();finishSketch();return;}if(event.key==="Escape"){activeType=null;selected.clear();document.querySelector('[data-tool="select"]').click();render();}if((event.key==="Delete"||event.key==="Backspace")&&selected.size)runAction("delete");if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="z"){event.preventDefault();runAction(event.shiftKey?"redo":"undo");}});
   document.querySelectorAll("[data-action]").forEach((button)=>button.addEventListener("click",()=>runAction(button.dataset.action)));
   function runAction(action){
+    if (["new","example","undo","redo","open","import"].includes(action) && activeType === "sketch-profile") document.querySelector('[data-tool="select"]').click();
     if(action==="example"&&(!project.features.length||confirm("Replace this design with an illustrative example? Download native JSON first to keep a copy."))){snapshot();project=createExampleProject();selected.clear();commit("Illustrative example loaded — not fabrication-ready");}
 
     if(action==="new"&&confirm("Start a new project? Download the current project first if needed.")){history=[];future=[];selected.clear();project=createProject();commit("New project created");}
@@ -421,12 +501,13 @@ function init() {
     if(action==="fit"||action==="reset-view")canvas.setAttribute("viewBox","0 0 1200 720");
   }
   document.querySelector("#project-file").addEventListener("change",async(event)=>{const file=event.target.files[0];if(!file)return;try{const incoming=migrateProject(JSON.parse(await file.text()));snapshot();project=incoming;selected.clear();commit(`Opened ${file.name}`);}catch(error){toast(error.message,"error");}event.target.value="";});
-  document.querySelectorAll("[data-export]").forEach((button)=>button.addEventListener("click",()=>{const type=button.dataset.export;if(type==="json")exportJSON();if(type==="svg")exportSVG();if(type==="png")exportPNG();if(type==="csv")exportCSV();if(type==="glb"){document.querySelector('[aria-controls="canvas-3d"]').click();exportDialog.close();}}));
+  document.querySelectorAll("[data-export]").forEach((button)=>button.addEventListener("click",()=>{const type=button.dataset.export;if(type==="json")exportJSON();if(type==="svg")exportSVG();if(type==="png")exportPNG();if(type==="csv")exportCSV();if(type==="stl"){exportDialog.close();solid.exportSolid();}if(type==="glb"){document.querySelector('[aria-controls="canvas-3d"]').click();exportDialog.close();}}));
   function exportJSON(){downloadText(`${safeFilename(project.name)}.microcd.json`,JSON.stringify(project,null,2),"application/json");toast("Native project JSON downloaded");}
-  function exportSVG(){const clone=canvas.cloneNode(true);clone.querySelector("#selection-layer")?.remove();downloadText(`${safeFilename(project.name)}.svg`,new XMLSerializer().serializeToString(clone),"image/svg+xml");toast("SVG geometry downloaded");}
-  function exportPNG(){const clone=canvas.cloneNode(true);clone.querySelector("#selection-layer")?.remove();const svg=new XMLSerializer().serializeToString(clone);const image=new Image();image.onload=()=>{const out=document.createElement("canvas");out.width=1200;out.height=720;out.getContext("2d").drawImage(image,0,0);out.toBlob((blob)=>downloadBlob(`${safeFilename(project.name)}.png`,blob),"image/png");};image.src=`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;toast("Preparing PNG snapshot");}
+  function exportSVG(){const clone=canvas.cloneNode(true);clone.querySelector("#selection-layer")?.remove();clone.querySelector("#sketch-overlay")?.remove();downloadText(`${safeFilename(project.name)}.svg`,new XMLSerializer().serializeToString(clone),"image/svg+xml");toast("SVG geometry downloaded");}
+  function exportPNG(){const clone=canvas.cloneNode(true);clone.querySelector("#selection-layer")?.remove();clone.querySelector("#sketch-overlay")?.remove();const svg=new XMLSerializer().serializeToString(clone);const image=new Image();image.onload=()=>{const out=document.createElement("canvas");out.width=1200;out.height=720;out.getContext("2d").drawImage(image,0,0);out.toBlob((blob)=>downloadBlob(`${safeFilename(project.name)}.png`,blob),"image/png");};image.src=`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;toast("Preparing PNG snapshot");}
   function exportCSV(){const headers=["id","name","type","layer","x_mm","y_mm","rotation_deg","parameters_json"];const rows=project.features.map(f=>[f.id,f.name,f.type,project.layers.find(l=>l.id===f.layerId)?.name||"",f.position.x,f.position.y,f.rotation,JSON.stringify(f.parameters)]);downloadText(`${safeFilename(project.name)}-features.csv`,[headers,...rows].map(row=>row.map(csvCell).join(",")).join("\n"),"text/csv");toast("Feature list downloaded");}
   render(); updateHistoryButtons();
+  if (location.hash === "#solid") document.querySelector('[aria-controls="solid-panel"]').click();
 }
 
 function csvCell(value){const text=String(value??"");return /[",\n]/.test(text)?`"${text.replaceAll('"','""')}"`:text;}
