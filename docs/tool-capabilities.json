@@ -1,10 +1,10 @@
 {
-  "release": "2.1.0-beta.3",
+  "release": "2.2.0-beta.1",
   "tools": {
     "modeler": {
       "name": "Microfluidic Modeler",
       "status": "Research beta",
-      "version": "2.1.0-beta.3",
+      "version": "2.2.0-beta.1",
       "route": "modeler/",
       "inputs": [
         "Native v2 JSON",
@@ -14,15 +14,16 @@
         "Native JSON",
         "SVG",
         "PNG",
-        "CSV"
+        "CSV",
+        "Binary STL (mm)"
       ],
       "legacy": "Separate legacy 3D workspace: GLB, not synchronized with 2D",
       "roadmap": [
         "STEP",
         "DXF"
       ],
-      "browser": "Modern browser; legacy 3D requires WebGL",
-      "data": "2D autosave in local storage; offline asset cache; no project upload",
+      "browser": "Modern browser with WebAssembly and Canvas 2D",
+      "data": "Sketch and solid settings autosave in this browser. Geometry and exports are computed locally",
       "ios": "Separate App Store listing; current native-build capabilities are not verified by this checkout."
     },
     "analyzer": {
