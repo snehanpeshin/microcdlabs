@@ -28,3 +28,9 @@ A blank project offers setup guidance; connection and geometry validation begins
 ## Geometry checks (2.1.0-beta.3)
 
 Boundary, overlap and spacing checks use rotation-aware bounding boxes. Curves and junctions include their drawn extents; straight-channel width follows its dimension rather than a 3 mm display minimum. Boxes around rotated or curved shapes are conservative and can flag gaps that need manual review. Pairwise checks apply within each layer; this does not verify inter-layer vias or bonding. A missing layer reference is an error. Inspector area/volume values are bounding-box estimates, not exact fluid volume. Existing project geometry is retained; review and re-export older layouts because displayed straight-channel widths are now corrected.
+
+### Radial well patterns
+
+In **3D solid**, choose **Radial well pattern**. Enter the well count, diameter, depth, and pitch circle diameter in millimetres. Browsers with the on-device language model can draft these dimensions from a description. Review the dimensions and rotate the isolated preview. **Add wells to design** places individually editable circular chambers on a visible, unlocked layer. Undo removes the batch in one step.
+
+**Export SolidCraft script** downloads this pattern and its own rectangular blank. To rebuild it with SolidCraft CLI 0.51.2, run `solidcraft-cli run radial-wells.solidcraft.json --json-out measurements.json`. The report includes body count, volume and bounding box.
