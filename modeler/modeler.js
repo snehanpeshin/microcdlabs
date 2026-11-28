@@ -1,5 +1,6 @@
 import { APP_VERSION, bindDialog, downloadBlob, downloadText, safeFilename, setupTabs, toast } from "../assets/scientific-ui.js?v=2.2.0-beta.1";
 
+import { attachWellPattern } from "./well-pattern.js";
 import { channelPaths, sketchCornerRadius, validateOutline } from "./sketch-profile.js";
 import { DEFAULT_STOCK } from "./solid-geometry.js";
 import { attachSolidWorkspace } from "./solid-workspace.js";
@@ -312,6 +313,20 @@ function init() {
     loadExample: () => runAction("example")
   });
 
+  attachWellPattern({
+    getProject: () => project,
+    makeFeature,
+    apply(features) {
+      const layer = project.layers.find(item => item.visible && !item.locked);
+      if (!layer) throw new Error("Show and unlock a layer before adding wells.");
+      mutate(() => {
+        features.forEach(feature => { feature.layerId = layer.id; });
+        project.features.push(...features);
+        selected = new Set(features.map(feature => feature.id));
+      }, `${features.length} wells added`);
+    }
+  });
+
   function recoverProject() {
     try { const saved = localStorage.getItem(STORAGE_KEY); return saved ? migrateProject(JSON.parse(saved)) : createProject(); }
     catch { return createProject(); }
@@ -481,7 +496,7 @@ function init() {
     if(event.target.dataset.featureField) mutate(()=>feature[event.target.dataset.featureField]=event.target.type==="number"?Number(event.target.value):event.target.value,"Property updated");
     if(event.target.dataset.engineering) mutate(()=>project.engineering[event.target.dataset.engineering]=event.target.value);
   });
-  document.addEventListener("keydown",(event)=>{if(["INPUT","TEXTAREA","SELECT"].includes(event.target.tagName))return;if(event.key==="Enter" && activeType==="sketch-profile" && !document.querySelector("#canvas-2d").hidden){event.preventDefault();finishSketch();return;}if(event.key==="Escape"){activeType=null;selected.clear();document.querySelector('[data-tool="select"]').click();render();}if((event.key==="Delete"||event.key==="Backspace")&&selected.size)runAction("delete");if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="z"){event.preventDefault();runAction(event.shiftKey?"redo":"undo");}});
+  document.addEventListener("keydown",(event)=>{if(document.querySelector("dialog[open]"))return;if(["INPUT","TEXTAREA","SELECT"].includes(event.target.tagName))return;if(event.key==="Enter" && activeType==="sketch-profile" && !document.querySelector("#canvas-2d").hidden){event.preventDefault();finishSketch();return;}if(event.key==="Escape"){activeType=null;selected.clear();document.querySelector('[data-tool="select"]').click();render();}if((event.key==="Delete"||event.key==="Backspace")&&selected.size)runAction("delete");if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="z"){event.preventDefault();runAction(event.shiftKey?"redo":"undo");}});
   document.querySelectorAll("[data-action]").forEach((button)=>button.addEventListener("click",()=>runAction(button.dataset.action)));
   function runAction(action){
     if (["new","example","undo","redo","open","import"].includes(action) && activeType === "sketch-profile") document.querySelector('[data-tool="select"]').click();
