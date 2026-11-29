@@ -524,7 +524,10 @@ function init(accountId) {
   function exportPNG(){const clone=canvas.cloneNode(true);clone.querySelector("#selection-layer")?.remove();clone.querySelector("#sketch-overlay")?.remove();const svg=new XMLSerializer().serializeToString(clone);const image=new Image();image.onload=()=>{const out=document.createElement("canvas");out.width=1200;out.height=720;out.getContext("2d").drawImage(image,0,0);out.toBlob((blob)=>downloadBlob(`${safeFilename(project.name)}.png`,blob),"image/png");};image.src=`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;toast("Preparing PNG snapshot");}
   function exportCSV(){const headers=["id","name","type","layer","x_mm","y_mm","rotation_deg","parameters_json"];const rows=project.features.map(f=>[f.id,f.name,f.type,project.layers.find(l=>l.id===f.layerId)?.name||"",f.position.x,f.position.y,f.rotation,JSON.stringify(f.parameters)]);downloadText(`${safeFilename(project.name)}-features.csv`,[headers,...rows].map(row=>row.map(csvCell).join(",")).join("\n"),"text/csv");toast("Feature list downloaded");}
   render(); updateHistoryButtons();
-  if (location.hash === "#solid") document.querySelector('[aria-controls="solid-panel"]').click();
+  let openAI = location.hash === "#modeler-ai";
+  try {openAI ||= sessionStorage.getItem("microcd-return-to-ai") === "1"; sessionStorage.removeItem("microcd-return-to-ai");} catch {}
+  if (openAI || location.hash === "#solid") document.querySelector('[aria-controls="solid-panel"]').click();
+  if (openAI) document.querySelector("#modeler-ai").click();
 }
 
 function csvCell(value){const text=String(value??"");return /[",\n]/.test(text)?`"${text.replaceAll('"','""')}"`:text;}
