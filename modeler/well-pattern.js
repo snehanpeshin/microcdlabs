@@ -25,7 +25,8 @@ export function solidCraftPattern(dimensions, project) {
 export function attachWellPattern({getProject, makeFeature, apply}) {
   const dialog = document.querySelector("#well-dialog");
   const opener = document.querySelector("#open-wells");
-  bindDialog(dialog, [opener]);
+  const aiOpener = document.querySelector("#modeler-ai");
+  bindDialog(dialog, [opener,aiOpener]);
   const fields = [...dialog.querySelectorAll("[data-well]")];
   const status = dialog.querySelector("#well-status");
   const accept = dialog.querySelector("#well-apply"), save = dialog.querySelector("#well-export");
@@ -81,15 +82,39 @@ export function attachWellPattern({getProject, makeFeature, apply}) {
   const cloudButtons = [...cloud.querySelectorAll("[data-cloud-mode]")];
   const hosted = ["www.microcdlabs.com","microcdlabs.com"].includes(location.hostname);
   const endpoint = hosted ? "https://labops.microcdlabs.com/api/tools/design" : "/api/modeler/design";
-  opener.addEventListener("click", async () => {
+  const actions = cloud.querySelector("#cloud-actions");
+  const serviceStatus = cloud.querySelector("#cloud-service-status");
+  const login = cloud.querySelector("#cloud-sign-in");
+  login.addEventListener("click", () => {try {sessionStorage.setItem("microcd-return-to-ai","1");} catch {}});
+  let availabilityCheck = 0;
+  async function checkService() {
+    const check = ++availabilityCheck;
+    actions.hidden = login.hidden = true;
+    serviceStatus.textContent = "Checking design service…";
     try {
-      const response = await fetch(endpoint,{credentials:"include",cache:"no-store"});
-      if (response.ok && response.headers.get("content-type")?.includes("application/json")) {
-        const config = await response.json();
-        cloud.hidden = !(config.service === "microcd-modeler-ai" && config.available === true);
+      const response = await fetch(endpoint,{credentials:"include",cache:"no-store",signal:AbortSignal.timeout(8000)});
+      if (check !== availabilityCheck) return;
+      if (hosted && response.status === 401) {
+        login.hidden = false;
+        serviceStatus.textContent = "Sign in to request an OpenAI well pattern or minimize its footprint.";
+        return;
       }
-    } catch {cloud.hidden = true;}
-  }, {once:true});
+      if (!response.ok || !(await response.json()).available) throw new Error();
+      if (check !== availabilityCheck) return;
+      actions.hidden = false;
+      serviceStatus.textContent = "Describe a radial pattern or compact the current layout while preserving well count, diameter and depth.";
+    } catch {
+      if (check === availabilityCheck) serviceStatus.textContent = "The cloud design service is unavailable. You can still edit and preview the wells above.";
+    }
+  }
+  cloud.addEventListener("toggle", () => {if (cloud.open && dialog.open) void checkService();});
+  opener.addEventListener("click", () => {if (cloud.open) void checkService();});
+  aiOpener.addEventListener("click", () => {
+    if (cloud.open) void checkService();
+    cloud.open = true;
+    refresh();
+    cloud.querySelector("summary").focus();
+  });
   for (const button of cloudButtons) button.addEventListener("click", async () => {
     const mode = button.dataset.cloudMode;
     const request = mode === "create" ? cloud.querySelector("input").value.trim() : "Minimize the pitch circle at the current minimum spacing.";
@@ -127,7 +152,7 @@ export function attachWellPattern({getProject, makeFeature, apply}) {
     } catch {}
     aiStatus.textContent = "On-device AI is unavailable in this browser. Enter dimensions above.";
   }
-  opener.addEventListener("click", checkAI, {once:true});
+  for (const entry of [opener,aiOpener]) entry.addEventListener("click", checkAI, {once:true});
   generate.addEventListener("click", async () => {
     const request = dialog.querySelector("#well-request").value.trim();
     if (!request) {aiStatus.textContent = "Describe the well count and dimensions first."; return;}

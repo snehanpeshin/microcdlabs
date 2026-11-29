@@ -95,6 +95,7 @@
             <label>Stock thickness (mm)<input data-stock="thickness" type="number" min="0.001" step="any" value="3"></label>
             <label>Edge margin (mm)<input data-stock="margin" type="number" min="0.001" step="any" value="4"></label>
             <button type="button" class="button" id="open-wells">Radial well pattern</button>
+            <button type="button" class="button" id="modeler-ai">Modeler AI</button>
             <button type="button" class="button button-primary" data-solid-download disabled>Export STL</button>
           </div>
           <div class="solid-viewport">
@@ -165,12 +166,16 @@
       </div>
       <div id="well-ai" hidden><label>Describe a radial pattern<input id="well-request" maxlength="700" placeholder="Eight 2 mm wells, 1 mm deep, on a 24 mm pitch circle"></label> <button class="button" id="well-generate">Draft with on-device AI</button></div>
       <p role="status" id="well-ai-status"></p>
-      <details id="cloud-wells" hidden><summary>OpenAI creator and footprint optimizer</summary>
+      <details id="cloud-wells"><summary>Modeler AI · radial well design</summary>
+        <p id="cloud-service-status" role="status"></p>
+        <a id="cloud-sign-in" hidden href="https://labops.microcdlabs.com/login?next=%2Fauth%2Ftool-return%3Ftool%3Dmodeler">Sign in with your MicroCD account</a>
+        <div id="cloud-actions" hidden>
         <p>These actions send your request, pattern dimensions, spacing limit, and stock and canvas dimensions to OpenAI.</p>
         <label>Describe the wells<input id="cloud-well-request" maxlength="700" placeholder="Eight 2 mm wells on a 24 mm pitch circle"></label>
         <button type="button" class="button" data-cloud-mode="create">Draft pattern</button>
         <button type="button" class="button" data-cloud-mode="optimize">Minimize pattern footprint</button>
         <p role="status" id="cloud-well-result"></p>
+        </div>
       </details>
       <canvas id="well-preview" tabindex="0" aria-label="Isolated well pattern preview. Drag or use arrow keys to orbit."></canvas>
       <p role="status" id="well-status"></p>

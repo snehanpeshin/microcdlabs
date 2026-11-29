@@ -1,4 +1,4 @@
-const CACHE = "microcd-modeler-v2.2.0-beta.1-tool-accounts";
+const CACHE = "microcd-modeler-v2.2.0-beta.1-modeler-ai-entry";
 const CORE = [
   "/modeler/", "/modeler/index.html", "/modeler/workspace.css", "/modeler/modeler.js",
   "/assets/tool-account.js", "/assets/tool-definitions.js", "/assets/scientific-ui.css", "/assets/scientific-ui.js",
