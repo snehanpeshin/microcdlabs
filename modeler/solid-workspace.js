@@ -1,4 +1,4 @@
-import { binarySTL, DEFAULT_STOCK, solidInputs } from "./solid-geometry.js";
+import { binaryGLB, binarySTL, DEFAULT_STOCK, solidInputs } from "./solid-geometry.js";
 import { downloadBlob, safeFilename, toast } from "../assets/scientific-ui.js?v=2.2.0-beta.1";
 
 export function attachSolidWorkspace({ getProject, getSelection, selectFeature, changeStock, loadExample }) {
@@ -23,9 +23,14 @@ export function attachSolidWorkspace({ getProject, getSelection, selectFeature, 
       panel.querySelectorAll("[data-solid-camera], [data-solid-zoom]").forEach(button => button.disabled = true);
     });
   }
-  function save() {
+  function save(format = "stl") {
     if (!mesh) return;
     const name = safeFilename(getProject().name);
+    if (format === "glb") {
+      downloadBlob(`${name}-solid.glb`, new Blob([binaryGLB(mesh)], {type: "model/gltf-binary"}));
+      toast("3D solid downloaded as GLB.");
+      return;
+    }
     downloadBlob(`${name}-solid-mm.stl`, new Blob([binarySTL(mesh)], { type: "model/stl" }));
     toast("3D solid downloaded in millimetres.");
   }
@@ -55,7 +60,7 @@ export function attachSolidWorkspace({ getProject, getSelection, selectFeature, 
           view?.setMesh(mesh, fitOnRebuild);
           fitOnRebuild = false;
           select();
-          if (pendingDownload) { pendingDownload = false; save(); }
+          if (pendingDownload) { const format = pendingDownload; pendingDownload = false; save(format); }
         };
         worker.onerror = () => {
           worker.terminate();
@@ -80,6 +85,7 @@ export function attachSolidWorkspace({ getProject, getSelection, selectFeature, 
     const inputs = solidInputs(project);
     const nextKey = JSON.stringify([project.id, inputs]);
     for (const input of panel.querySelectorAll("[data-stock]")) {
+      if (input.dataset.stock === "cornerSize") input.disabled = inputs.stock.cornerStyle === "square";
       if (document.activeElement !== input) input.value = inputs.stock[input.dataset.stock];
     }
     if (key === nextKey) { select(); return; }
@@ -108,7 +114,9 @@ export function attachSolidWorkspace({ getProject, getSelection, selectFeature, 
   panel.querySelector("[data-solid-retry]").addEventListener("click", () => { key = null; sync(); });
   download.addEventListener("click", save);
   for (const input of panel.querySelectorAll("[data-stock]")) input.addEventListener("change", () => {
-    const k = input.dataset.stock, value = input.valueAsNumber;
+    const k = input.dataset.stock;
+    if (k === "cornerStyle") { changeStock(k, input.value); return; }
+    const value = input.valueAsNumber;
     if (!(value > 0) || !Number.isFinite(value)) {
       input.value = getProject().stock?.[k] ?? DEFAULT_STOCK[k]; toast("Enter a positive dimension in millimetres.", "error"); return;
     }
@@ -118,11 +126,11 @@ export function attachSolidWorkspace({ getProject, getSelection, selectFeature, 
     button.addEventListener("click", () => view?.orient(button.dataset.solidCamera)));
   panel.querySelectorAll("[data-solid-zoom]").forEach(button =>
     button.addEventListener("click", () => view?.zoom(Number(button.dataset.solidZoom))));
-  function exportSolid() {
+  function exportSolid(format = "stl") {
     tab.click();
     sync();
-    if (mesh) save();
-    else if (!error) pendingDownload = true;
+    if (mesh) save(format);
+    else if (!error) pendingDownload = format;
     else toast(error, "error");
   }
   return { sync, exportSolid };

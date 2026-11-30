@@ -19,7 +19,7 @@ test("shared capability definition and maintained directory agree; legacy capabi
  for(const t of Object.values(TOOL_DEFINITIONS))assert.ok(dir.includes(t.name));
  assert.ok(dir.includes(SCIENTIFIC_RELEASE));assert.ok(dir.includes("STEP/DXF remain disabled"));assert.ok(dir.includes("No backend PDF"));
  const model=fs.readFileSync(new URL("../modeler/index.html",import.meta.url),"utf8");for(const key of ["json","svg","png","csv"])assert.ok(model.includes('data-export="'+key+'"'));
- assert.ok(model.includes('data-src="/modeler/core.html"'));assert.ok(!model.includes('src="/modeler/core.html" loading='));
+ assert.ok(model.includes('href="/modeler/core.html"'));assert.ok(!model.includes('aria-controls="canvas-3d"'));
 });
 test("sitemap includes maintained tool/catalog routes without promoting legacy redirect entries",()=>{
  const sitemap=fs.readFileSync(new URL("../sitemap.xml",import.meta.url),"utf8");

@@ -38,6 +38,8 @@
         <strong>Tools</strong>
         <button class="tool is-active" data-tool="select" title="Select (V)"><span>↖</span>Select</button>
         <button class="tool" data-component="sketch-profile" title="Draw a closed polygon"><span>⬠</span>Sketch profile</button>
+        <button class="tool" data-component="rectangle"><span>▭</span>Rectangle</button>
+        <button class="tool" data-component="slot"><span>⬭</span>Slot</button>
         <button class="tool" data-component="straight-channel"><span>━</span>Channel</button>
         <button class="tool" data-component="curved-channel"><span>⌒</span>Curve</button>
         <button class="tool" data-component="serpentine"><span>≋</span>Serpentine</button>
@@ -80,7 +82,6 @@
         <div class="tabs" role="tablist" aria-label="Canvas modes">
           <button class="tab" role="tab" aria-selected="true" aria-controls="canvas-2d">2D design</button>
           <button id="solid" class="tab" role="tab" aria-selected="false" aria-controls="solid-panel" tabindex="-1">3D solid</button>
-          <button class="tab" role="tab" aria-selected="false" aria-controls="canvas-3d" tabindex="-1">Legacy 3D preview</button>
         </div>
         <div id="canvas-2d" class="tab-panel canvas-stage" role="tabpanel">
           <svg id="design-canvas" viewBox="0 0 1200 720" role="application" aria-label="Microfluidic design canvas. Choose a component then click to place it.">
@@ -92,6 +93,11 @@
         </div>
         <section id="solid-panel" class="tab-panel solid-stage" role="tabpanel" aria-label="3D solid" hidden>
           <div class="solid-stock">
+            <button type="button" class="icon-button" data-solid-operation="boss" disabled title="Raise the selected profile by its depth">Extrude boss</button>
+            <button type="button" class="icon-button" data-solid-operation="cut" disabled title="Cut the selected profile to its depth">Extrude cut</button>
+            <button type="button" class="icon-button" data-solid-operation="through" disabled>Cut through all</button>
+            <label>Stock corners<select data-stock="cornerStyle"><option value="square">Square</option><option value="fillet">Fillet</option><option value="chamfer">Chamfer</option></select></label>
+            <label>Corner size (mm)<input data-stock="cornerSize" type="number" min="0.001" step="any" value="1" disabled></label>
             <label>Stock thickness (mm)<input data-stock="thickness" type="number" min="0.001" step="any" value="3"></label>
             <label>Edge margin (mm)<input data-stock="margin" type="number" min="0.001" step="any" value="4"></label>
             <button type="button" class="button" id="open-wells">Radial well pattern</button>
@@ -116,10 +122,6 @@
             <small data-solid-hint>Drag to orbit · Shift-drag to pan · Scroll or pinch to zoom. Click a feature to edit.</small>
           </div>
         </section>
-        <div id="canvas-3d" class="tab-panel legacy-stage" role="tabpanel" hidden>
-          <div class="legacy-notice"><strong>Legacy 3D geometry workspace</strong><span>Preserved without modification. Save its GLB separately; it does not synchronize with the 2D beta project.</span></div>
-          <iframe title="Legacy 3D geometry workspace" loading="lazy" data-src="/modeler/core.html"></iframe>
-        </div>
       </section>
 
       <aside class="inspector panel" aria-label="Property inspector">
@@ -147,6 +149,7 @@
             <label class="field">Near-connection hint range (mm)<input data-canvas="nearConnectionTolerance" type="number" min="0.05" step="0.25"></label>
           </div>
           <p><strong>Autosave:</strong> local browser storage after every change. Raw project state is never uploaded.</p>
+          <p><a href="/modeler/core.html">Open archived 3D workspace</a></p>
           <p><strong>Schema:</strong> <code>microcd.modeler.project</code> v2 with v1 migration.</p>
           <p><a href="/docs/modeler-quick-start.md" target="_blank">Quick start</a> · <a href="/docs/methodology.md" target="_blank">Methods</a> · <a href="mailto:info@microcdlabs.com?subject=Modeler%20beta%20feedback">Feedback</a></p>
         </div>
@@ -155,6 +158,22 @@
   </div>
 
   <input aria-label="Import native project JSON" id="project-file" class="sr-only" type="file" accept="application/json,.json">
+  <dialog id="pattern-dialog" class="dialog" aria-labelledby="pattern-title"><form id="pattern-form">
+    <div class="dialog__header"><h2 id="pattern-title">Feature pattern</h2></div>
+    <div class="dialog__body">
+      <label class="field">Pattern type<select name="kind"><option value="linear">Linear</option><option value="circular">Circular</option></select></label>
+      <label class="field">Instances including original<input name="instances" type="number" min="2" max="100" value="4" required></label>
+      <fieldset data-linear-pattern><legend>Offset per instance</legend>
+        <label class="field">X (mm)<input type="number" step="any" name="dx" value="5" required></label>
+        <label class="field">Y (mm)<input type="number" step="any" name="dy" value="0" required></label>
+      </fieldset>
+      <fieldset data-circular-pattern hidden disabled><legend>Rotation in the sketch plane</legend>
+        <label class="field">Center X (mm)<input type="number" step="any" name="cx" required></label>
+        <label class="field">Center Y (mm)<input type="number" step="any" name="cy" required></label>
+        <label class="field">Clockwise step (degrees)<input type="number" step="any" name="angle" value="90" required></label>
+      </fieldset>
+    </div><div class="dialog__footer"><button type="button" class="button" data-dialog-close>Cancel</button><button class="button button-primary">Create pattern</button></div>
+  </form></dialog>
   <dialog id="layout-dialog" class="dialog" aria-labelledby="layout-title">
     <div class="dialog__header"><h2 id="layout-title">Modeler AI</h2><button type="button" class="icon-button" data-dialog-close aria-label="Close">×</button></div>
     <div class="dialog__body">
@@ -197,7 +216,7 @@
     </div>
     <div class="dialog__footer"><button class="button" id="well-export" disabled>Export SolidCraft script</button><button class="button button-primary" id="well-apply" disabled>Add wells to design</button></div>
   </dialog>
-  <dialog id="export-dialog" class="dialog" aria-labelledby="export-title"><div class="dialog__header"><h2 id="export-title">Export project</h2><button class="icon-button" data-dialog-close aria-label="Close">×</button></div><div class="dialog__body export-grid"><button class="button" data-export="json">Native JSON</button><button class="button" data-export="svg">SVG geometry</button><button class="button" data-export="png">PNG snapshot</button><button class="button" data-export="csv">CSV feature list</button><button class="button" data-export="stl">3D solid · STL (mm)</button><button class="button" data-export="glb">Open legacy GLB workspace</button><button class="button" disabled title="The current kernel cannot guarantee a valid solid interchange file.">STEP / DXF — roadmap</button></div><div class="dialog__footer"><button class="button" data-dialog-close>Close</button></div></dialog>
+  <dialog id="export-dialog" class="dialog" aria-labelledby="export-title"><div class="dialog__header"><h2 id="export-title">Export project</h2><button class="icon-button" data-dialog-close aria-label="Close">×</button></div><div class="dialog__body export-grid"><button class="button" data-export="json">Native JSON</button><button class="button" data-export="svg">SVG geometry</button><button class="button" data-export="png">PNG snapshot</button><button class="button" data-export="csv">CSV feature list</button><button class="button" data-export="stl">3D solid · STL (mm)</button><button class="button" data-export="glb">GLB solid</button><button class="button" disabled title="The current kernel cannot guarantee a valid solid interchange file.">STEP / DXF — roadmap</button></div><div class="dialog__footer"><button class="button" data-dialog-close>Close</button></div></dialog>
   <script type="module" src="/modeler/modeler.js?v=2.2.0-beta.1"></script>
 </body>
 </html>

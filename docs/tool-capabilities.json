@@ -15,9 +15,9 @@
         "SVG",
         "PNG",
         "CSV",
-        "Binary STL (mm)"
+        "Binary STL (mm)","GLB solid"
       ],
-      "legacy": "Separate legacy 3D workspace: GLB, not synchronized with 2D",
+      "legacy": "Original 3D workspace archived at /modeler/core.html",
       "roadmap": [
         "STEP",
         "DXF"
