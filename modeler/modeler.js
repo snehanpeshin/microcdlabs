@@ -400,7 +400,7 @@ function init(accountId) {
       shape.classList.add("feature-line");
       shape.style.strokeWidth = String(Number(p.width) * SCALE);
     }
-    else { shape = document.createElementNS(ns, "rect"); const b=localFeatureBounds({ ...feature, position:{x:0,y:0} }); shape.setAttribute("x", String(b.x*SCALE)); shape.setAttribute("y", String(b.y*SCALE)); shape.setAttribute("width", String(b.width*SCALE)); shape.setAttribute("height", String(b.height*SCALE)); shape.setAttribute("rx", String(sketchCornerRadius(feature.type) * SCALE)); }
+    else { shape = document.createElementNS(ns, "rect"); const b=localFeatureBounds({ ...feature, position:{x:0,y:0} }); shape.setAttribute("x", String(b.x*SCALE)); shape.setAttribute("y", String(b.y*SCALE)); shape.setAttribute("width", String(b.width*SCALE)); shape.setAttribute("height", String(b.height*SCALE)); shape.setAttribute("rx", String(sketchCornerRadius(feature.type, feature.operation) * SCALE)); }
     shape.classList.add("feature-shape"); if (selected.has(feature.id)) shape.classList.add("is-selected");
     shape.setAttribute("tabindex", "0"); shape.setAttribute("role", "button"); shape.setAttribute("aria-label", feature.name);
     group.append(shape); return group;
