@@ -42,7 +42,7 @@ The marketing site uses `site.js` for shared navigation, responsive behavior, an
 
 ## Scientific applications beta
 
-- `/modeler/` is a local-first parametric sketch and solid workspace with STL export. It retains the compiled legacy 3D/GLB workspace as a separate preview.
+- `/modeler/` is a local-first parametric sketch and solid workspace with STL and GLB export from the project solid. The original workspace is archived at `/modeler/core.html`.
 - `/analyzer/` is the Kinetic Assay Analyzer guided workflow. CSV and image processing runs in the browser; raw files are not uploaded or stored by the site.
 - `/motor-controller/` is the CLAIR Motor Controller engineering beta. It uses the browser Web Serial API to communicate directly with supported USB serial hardware; serial data remains in the browser unless the user downloads a log or report.
 - The Modeler and Analyzer share `assets/scientific-ui.css` and `assets/scientific-ui.js`; the Motor Controller uses its own hardware-console stylesheet and module alongside the main site theme.

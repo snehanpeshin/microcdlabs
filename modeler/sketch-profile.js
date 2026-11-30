@@ -48,7 +48,9 @@ function strokeOutline(points, width) {
   return left.concat(right.reverse());
 }
 
-export function sketchCornerRadius(type, operation) {
+export function sketchCornerRadius(type, operation, dimensions) {
+  if (type === "slot") return Math.min(dimensions.length, dimensions.width) / 2;
+  if (type === "rectangle") return 0;
   if (operation !== "boss" && ["straight-channel", "radial-channel"].includes(type)) return 0;
   return type.includes("channel") ? 4 / 6 : 8 / 6;
 }
@@ -61,7 +63,7 @@ export function featureContours(feature) {
   if (["inlet", "outlet", "circular-chamber"].includes(feature.type)) {
     return [sample(t => [p.diameter / 2 * Math.cos(t * Math.PI * 2), p.diameter / 2 * Math.sin(t * Math.PI * 2)], 72).slice(0, -1)];
   }
-  const x = p.length / 2, y = p.width / 2, r = sketchCornerRadius(feature.type, feature.operation);
+  const x = p.length / 2, y = p.width / 2, r = sketchCornerRadius(feature.type, feature.operation, p);
   if (r === 0) return [[[x, y], [-x, y], [-x, -y], [x, -y]]];
   const rx = Math.min(x, r), ry = Math.min(y, r);
   const points = [];

@@ -1,6 +1,6 @@
 import { featureContours, validateOutline } from "./sketch-profile.js";
 
-export const DEFAULT_STOCK = Object.freeze({ thickness: 3, margin: 4 });
+export const DEFAULT_STOCK = Object.freeze({ thickness: 3, margin: 4, cornerStyle: "square", cornerSize: 1 });
 
 export function solidInputs(project) {
   const visible = new Set(project.layers.filter(layer => layer.visible).map(layer => layer.id));
@@ -8,7 +8,7 @@ export function solidInputs(project) {
     stock: { ...DEFAULT_STOCK, ...project.stock },
     features: project.features.filter(f => visible.has(f.layerId)).map(f => ({
       id: f.id, name: f.name, type: f.type, parameters: f.parameters, position: f.position, rotation: f.rotation,
-      points: f.points, operation: f.operation === "boss" ? "boss" : "cut"
+      points: f.points, throughAll: f.throughAll === true, operation: f.operation === "boss" ? "boss" : "cut"
     }))
   };
 }
@@ -51,13 +51,28 @@ export function buildSolid(kernel, { stock, features }) {
     const lo = [0, 1].map(axis => bounds.reduce((v, b) => Math.min(v, b.min[axis]), Infinity) - margin);
     const hi = [0, 1].map(axis => bounds.reduce((v, b) => Math.max(v, b.max[axis]), -Infinity) + margin);
     const stockSize = [hi[0] - lo[0], hi[1] - lo[1], thickness];
-    const blank = own(own(Manifold.cube(stockSize)).translate([lo[0], lo[1], 0]));
+    let blank;
+    if (stock.cornerStyle === "fillet" || stock.cornerStyle === "chamfer") {
+      const r = Number(stock.cornerSize);
+      if (!positive(r) || 2 * r >= Math.min(stockSize[0], stockSize[1])) {
+        throw new Error("Corner size must be positive and less than half the shorter stock side.");
+      }
+      const corners = [[hi[0]-r, hi[1]-r], [lo[0]+r, hi[1]-r], [lo[0]+r, lo[1]+r], [hi[0]-r, lo[1]+r]];
+      const segments = stock.cornerStyle === "fillet" ? 24 : 1;
+      const outline = corners.flatMap(([x, y], i) => Array.from({length: segments + 1}, (_, j) => {
+        const angle = (i + j / segments) * Math.PI / 2;
+        return [x + r * Math.cos(angle), y + r * Math.sin(angle)];
+      }));
+      blank = own(own(new CrossSection([outline], "NonZero")).extrude(thickness));
+    } else {
+      blank = own(own(Manifold.cube(stockSize)).translate([lo[0], lo[1], 0]));
+    }
     const bossHeight = features.reduce((h, f) => f.operation === "boss" ? Math.max(h, Number(f.parameters.depth)) : h, 0);
     const bosses = [blank], cuts = [], ownerMap = new Map();
     profiles.forEach((profile, i) => {
-      const { operation, parameters } = features[i];
+      const { operation, parameters, throughAll } = features[i];
       const depth = Number(parameters.depth);
-      const start = operation === "boss" ? thickness : Math.max(0, thickness - depth);
+      const start = operation === "boss" ? thickness : throughAll ? 0 : Math.max(0, thickness - depth);
       const height = operation === "boss" ? depth : thickness + bossHeight - start;
       const primitive = own(profile.extrude(height));
       ownerMap.set(primitive.originalID(), i + 1);
@@ -98,5 +113,39 @@ export function binarySTL({ vertices, indices }) {
     }
     offset += 2;
   }
+  return buffer;
+}
+
+// glTF uses metres and Y-up. The solid kernel uses millimetres and Z-up.
+export function binaryGLB({vertices, indices}) {
+  const positions = new Float32Array(vertices.length);
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < vertices.length; i += 3) {
+    positions.set([vertices[i]/1000, vertices[i+2]/1000, -vertices[i+1]/1000], i);
+    for (let axis = 0; axis < 3; axis++) {
+      min[axis] = Math.min(min[axis], positions[i+axis]);
+      max[axis] = Math.max(max[axis], positions[i+axis]);
+    }
+  }
+  const triangles = new Uint32Array(indices);
+  const bytes = positions.byteLength + triangles.byteLength;
+  const doc = {asset:{version:"2.0"}, scene:0, scenes:[{nodes:[0]}], nodes:[{mesh:0}],
+    meshes:[{primitives:[{attributes:{POSITION:0}, indices:1}]}],
+    buffers:[{byteLength:bytes}], bufferViews:[
+      {buffer:0,byteOffset:0,byteLength:positions.byteLength,target:34962},
+      {buffer:0,byteOffset:positions.byteLength,byteLength:triangles.byteLength,target:34963}],
+    accessors:[{bufferView:0,componentType:5126,count:positions.length/3,type:"VEC3",min,max},
+      {bufferView:1,componentType:5125,count:triangles.length,type:"SCALAR"}]};
+  const json = new TextEncoder().encode(JSON.stringify(doc));
+  const padded = Math.ceil(json.length/4)*4;
+  const buffer = new ArrayBuffer(28 + padded + bytes);
+  const header = new DataView(buffer);
+  for (const [offset,value] of [[0,0x46546c67],[4,2],[8,buffer.byteLength],[12,padded],[16,0x4e4f534a],
+    [20+padded,bytes],[24+padded,0x004e4942]]) header.setUint32(offset,value,true);
+  const payload = new Uint8Array(buffer);
+  payload.fill(32,20,20+padded);
+  payload.set(json,20);
+  payload.set(new Uint8Array(positions.buffer),28+padded);
+  payload.set(new Uint8Array(triangles.buffer),28+padded+positions.byteLength);
   return buffer;
 }

@@ -11,7 +11,7 @@ for(const url of routes){for(const width of [360,390,768,1024,1440]){
  if([390,1440].includes(width)&&['/','/tools.html','/products.html','/modeler/','/analyzer/','/catalog/pdms-microfluidic-chips.html'].includes(url)){await p.screenshot({path:path.join(out,'after-'+(url==='/'?'home':url.replaceAll('/','-').replace('.html','').replace(/^-|-$/g,''))+'-'+width+'.png'),fullPage:false});}
 }}
 await p.setViewportSize({width:1440,height:900});
-await p.goto(BASE+"/modeler/",{waitUntil:'load'});assert.ok((await p.locator('#issues').innerText()).includes('Start a flow path'));assert.equal(await p.locator('#canvas-3d iframe').getAttribute('src'),null);
+await p.goto(BASE+"/modeler/",{waitUntil:'load'});assert.ok((await p.locator('#issues').innerText()).includes('Start a flow path'));assert.equal(await p.locator('#canvas-3d iframe').count(),0);
 await p.locator('[data-action=example]').click();assert.equal(await p.locator('#geometry-layer>[data-id]').count(),3);
 let downloadPromise=p.waitForEvent('download');await p.locator('[data-action=save]').click();let download=await downloadPromise;const saved=JSON.parse(fs.readFileSync(await download.path(),'utf8'));assert.equal(saved.features.length,3);
 await p.reload();assert.equal(await p.locator('#geometry-layer>[data-id]').count(),3);

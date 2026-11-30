@@ -7,7 +7,7 @@
 5. When a component is near another, choose **Auto-connect** in the canvas toolbar or **Fix now** on the validation issue to close the anchor gap exactly. **Focus** selects the affected components without changing geometry.
 6. For flow estimates, select a rectangular channel and choose either flow-rate or inlet-pressure control. Enter the inlet conditions plus density and dynamic viscosity. Optional diffusivity and surface tension enable Péclet and capillary numbers.
 7. The project autosaves in the current browser. Use **Save** for an explicit versioned JSON download and **Open** to restore it.
-8. Choose **3D solid** to build the visible layout. Export STL in millimetres, or export SVG, PNG, or CSV from the sketch. The legacy workspace has its own GLB export.
+8. Choose **3D solid** to build the visible layout. Export STL in millimetres, or export SVG, PNG, or CSV from the sketch. Choose **Export → GLB solid** for a shareable 3D model. Select a rectangle, slot, or closed sketch to apply **Extrude boss**, **Extrude cut**, or **Cut through all**. Set a blind cut depth or boss height in the Inspector. Use **Stock corners** for a fillet or chamfer on the four vertical stock edges. In 2D, **Pattern** repeats your selection along an offset or around a center.
 
 Keyboard: Escape cancels the active placement tool, Delete removes selected features, and Command/Ctrl+Z undoes. Layer visibility and locking are available in the project tree.
 
@@ -15,7 +15,7 @@ The fabrication profiles and design rules are editable starting assumptions, not
 
 ## First use and saving
 
-A blank project offers setup guidance; connection and geometry validation begins after adding components. Example is optional and illustrative. Loading it into an existing design requires confirmation. Tools directory attempts to save the current 2D project before leaving. If browser storage fails, download native JSON. The legacy GLB workspace saves separately.
+A blank project offers setup guidance; connection and geometry validation begins after adding components. Example is optional and illustrative. Loading it into an existing design requires confirmation. Tools directory attempts to save the current 2D project before leaving. If browser storage fails, download native JSON. The original workspace remains available under **Project details → Open archived 3D workspace**.
 
 ## Drawing a 3D solid
 
