@@ -16,7 +16,7 @@ http.createServer(async(req,res)=>{
       if(req.method==="GET"){res.writeHead(200,{"content-type":"application/json","cache-control":"no-store"}).end(JSON.stringify({service:"microcd-modeler-ai",available:Boolean(process.env.OPENAI_API_KEY)}));return;}
       if(req.method!=="POST" || req.headers.origin!=="http://"+host || req.headers["content-type"]!=="application/json"){res.writeHead(403).end();return;}
       let body="";
-      for await(const chunk of req){body+=chunk;if(body.length>5000){res.writeHead(413).end();return;}}
+      for await(const chunk of req){body+=chunk;if(body.length>64000){res.writeHead(413).end();return;}}
       const result=await handler({requestContext:{http:{method:"POST"}},body});
       res.writeHead(result.statusCode,result.headers).end(result.body);return;
     }

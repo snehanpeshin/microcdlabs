@@ -25,8 +25,7 @@ export function solidCraftPattern(dimensions, project) {
 export function attachWellPattern({getProject, makeFeature, apply}) {
   const dialog = document.querySelector("#well-dialog");
   const opener = document.querySelector("#open-wells");
-  const aiOpener = document.querySelector("#modeler-ai");
-  bindDialog(dialog, [opener,aiOpener]);
+  bindDialog(dialog, [opener]);
   const fields = [...dialog.querySelectorAll("[data-well]")];
   const status = dialog.querySelector("#well-status");
   const accept = dialog.querySelector("#well-apply"), save = dialog.querySelector("#well-export");
@@ -109,12 +108,6 @@ export function attachWellPattern({getProject, makeFeature, apply}) {
   }
   cloud.addEventListener("toggle", () => {if (cloud.open && dialog.open) void checkService();});
   opener.addEventListener("click", () => {if (cloud.open) void checkService();});
-  aiOpener.addEventListener("click", () => {
-    if (cloud.open) void checkService();
-    cloud.open = true;
-    refresh();
-    cloud.querySelector("summary").focus();
-  });
   for (const button of cloudButtons) button.addEventListener("click", async () => {
     const mode = button.dataset.cloudMode;
     const request = mode === "create" ? cloud.querySelector("input").value.trim() : "Minimize the pitch circle at the current minimum spacing.";
@@ -152,7 +145,7 @@ export function attachWellPattern({getProject, makeFeature, apply}) {
     } catch {}
     aiStatus.textContent = "On-device AI is unavailable in this browser. Enter dimensions above.";
   }
-  for (const entry of [opener,aiOpener]) entry.addEventListener("click", checkAI, {once:true});
+  for (const entry of [opener]) entry.addEventListener("click", checkAI, {once:true});
   generate.addEventListener("click", async () => {
     const request = dialog.querySelector("#well-request").value.trim();
     if (!request) {aiStatus.textContent = "Describe the well count and dimensions first."; return;}

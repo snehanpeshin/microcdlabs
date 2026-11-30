@@ -34,3 +34,9 @@ Boundary, overlap and spacing checks use rotation-aware bounding boxes. Curves a
 In **3D solid**, choose **Radial well pattern**. Enter the well count, diameter, depth, and pitch circle diameter in millimetres. Browsers with the on-device language model can draft these dimensions from a description. Review the dimensions and rotate the isolated preview. **Add wells to design** places individually editable circular chambers on a visible, unlocked layer. Undo removes the batch in one step.
 
 **Export SolidCraft script** downloads this pattern and its own rectangular blank. To rebuild it with SolidCraft CLI 0.51.2, run `solidcraft-cli run radial-wells.solidcraft.json --json-out measurements.json`. The report includes body count, volume and bounding box.
+
+### Draft or edit a design with Modeler AI
+
+Open **3D solid → Modeler AI**. Describe a part on the stock or select an existing feature and ask for a change. For example, ask for a triangular raised tab with two through-holes, or a wider channel between two chambers. The assistant supports the component palette and custom closed polygon cuts and bosses on a single plate. Its prompt includes visible geometry, feature names, selected features, stock settings and design rules. Hidden layers are omitted. Drafting requires the configured AI service.
+
+Review the proposed feature changes and rotate the solid. **Apply to sketch** adds the proposal as one undoable edit. **Cancel** discards it. The separate **Radial well pattern** command provides numerical controls and a constrained footprint optimizer.

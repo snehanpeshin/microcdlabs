@@ -112,3 +112,8 @@
 #well-preview {width:100%;height:clamp(160px,25vh,260px);display:block;background:#eaf1f2;touch-action:none}
 #well-ai {margin-top:1rem}
 #well-ai-status:empty {display:none}
+
+#layout-dialog {max-height:90dvh;overflow:auto}
+#layout-request {display:block;width:100%;padding:.6rem;font:inherit}
+#layout-preview {width:100%;height:clamp(180px,32vh,350px);touch-action:none}
+#layout-changes {max-height:9rem;overflow:auto}

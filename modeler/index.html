@@ -155,6 +155,20 @@
   </div>
 
   <input aria-label="Import native project JSON" id="project-file" class="sr-only" type="file" accept="application/json,.json">
+  <dialog id="layout-dialog" class="dialog" aria-labelledby="layout-title">
+    <div class="dialog__header"><h2 id="layout-title">Modeler AI</h2><button type="button" class="icon-button" data-dialog-close aria-label="Close">×</button></div>
+    <div class="dialog__body">
+      <label for="layout-request">Describe a part or a change to your sketch</label>
+      <textarea id="layout-request" rows="3" maxlength="1800" placeholder="Add a rectangular mounting boss with four through-holes. Put one hole near each corner."></textarea>
+      <p>Draft sends your request, visible feature geometry and names, selection, stock dimensions, and design rules to OpenAI.</p>
+      <button type="button" class="button" id="layout-draft">Draft design</button>
+      <p id="layout-status" role="status"></p>
+      <a id="layout-login" href="https://labops.microcdlabs.com/login?next=%2Fauth%2Ftool-return%3Ftool%3Dmodeler" hidden>Sign in to draft a design</a>
+      <canvas id="layout-preview" tabindex="0" aria-label="Proposed design. Drag or use arrow keys to orbit." hidden></canvas>
+      <ul id="layout-changes"></ul>
+    </div>
+    <div class="dialog__footer"><button class="button" data-dialog-close>Cancel</button><button class="button button-primary" id="layout-apply" disabled>Apply to sketch</button></div>
+  </dialog>
   <dialog id="well-dialog" class="dialog" aria-labelledby="well-title">
     <div class="dialog__header"><h2 id="well-title">Radial well pattern</h2><button type="button" class="icon-button" data-dialog-close aria-label="Close">×</button></div>
     <div class="dialog__body">
