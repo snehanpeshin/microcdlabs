@@ -1,3 +1,4 @@
+import {attachLayoutAssistant} from "./layout-assistant.js";
 import { mountToolAccount } from "../assets/tool-account.js";
 import { APP_VERSION, bindDialog, downloadBlob, downloadText, safeFilename, setupTabs, toast } from "../assets/scientific-ui.js?v=2.2.0-beta.1";
 
@@ -315,6 +316,12 @@ function init(accountId) {
     loadExample: () => runAction("example")
   });
 
+  attachLayoutAssistant({
+    getProject: () => project, getSelection: () => selected, components: COMPONENTS, makeFeature,
+    apply(candidate, ids) {
+      mutate(() => { project.features = candidate.features; selected = new Set(ids); }, "AI proposal applied");
+    }
+  });
   attachWellPattern({
     getProject: () => project,
     makeFeature,

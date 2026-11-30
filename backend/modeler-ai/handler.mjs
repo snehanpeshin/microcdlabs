@@ -1,3 +1,4 @@
+import {proposeLayout} from "./layout.mjs";
 import {wellCenters} from "../../modeler/well-geometry.js";
 
 const keys = ["count", "diameter", "depth", "pitch"];
@@ -47,11 +48,11 @@ export async function handler(event) {
   try {
     if(event.requestContext?.http?.method === "GET") return reply(200,{service:"microcd-modeler-ai",available:Boolean(process.env.OPENAI_API_KEY)});
     if(event.requestContext?.http?.method !== "POST") throw publicError("Use POST.",405);
-    if(typeof event.body!=="string" || event.body.length>5000 || event.isBase64Encoded) throw publicError("Invalid request body.");
+    if(typeof event.body!=="string" || event.body.length>64000 || event.isBase64Encoded) throw publicError("Invalid request body.");
     let input; try {input=JSON.parse(event.body);} catch {throw publicError("Invalid JSON.");}
     if (!input || typeof input!=="object") throw publicError("Invalid request.");
     if (!process.env.OPENAI_API_KEY) throw publicError("The design service is not configured.",503);
-    return reply(200,await propose(input));
+    return reply(200,input.mode === "layout" ? await proposeLayout(input,process.env.OPENAI_API_KEY) : await propose(input));
   } catch(error) {return reply(error.status || 502,{error:error.status ? error.message : "The design service is unavailable."});}
 }
 function reply(statusCode,body) {return {statusCode,headers:{"content-type":"application/json","cache-control":"no-store"},body:JSON.stringify(body)};}
