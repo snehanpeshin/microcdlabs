@@ -30,3 +30,17 @@ test('stock corner treatments and through cuts produce the expected volumes afte
     assert.ok(Math.abs(json.accessors[0].max[1]-thickness/1000)<1e-8);
   }
 });
+
+test('driving dimensions resize a rotated profile and change spacing along the original direction', async () => {
+  const {drivingDimensions, resizeFeature, moveToDistance} = await import('../modeler/sketch-dimensions.js');
+  const profile = {type:'sketch-profile',points:[[1,2],[5,2],[3,8]],rotation:30,position:{x:10,y:20},parameters:{depth:1}};
+  resizeFeature(profile,'length',8);
+  assert.deepEqual(profile.points,[[-1,2],[7,2],[3,8]]);
+  assert.deepEqual(drivingDimensions(profile),{length:8,width:6});
+  const port = {type:'inlet',parameters:{diameter:3},position:{x:13,y:24}};
+  resizeFeature(port,'diameter',5);
+  moveToDistance(profile,port,10);
+  assert.deepEqual(port.position,{x:16,y:28});
+  assert.equal(port.parameters.diameter,5);
+  assert.throws(()=>resizeFeature(port,'diameter',0));
+});

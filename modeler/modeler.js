@@ -1,3 +1,4 @@
+import { drawDimensions, drawDistance, moveToDistance, resizeFeature } from "./sketch-dimensions.js";
 import {attachLayoutAssistant} from "./layout-assistant.js";
 import { mountToolAccount } from "../assets/tool-account.js";
 import { APP_VERSION, bindDialog, downloadBlob, downloadText, safeFilename, setupTabs, toast } from "../assets/scientific-ui.js?v=2.2.0-beta.1";
@@ -346,6 +347,33 @@ function init(accountId) {
   function snap(value) { return project.canvas.snap ? Math.round(value / project.canvas.grid) * project.canvas.grid : value; }
   function svgPoint(event) { const point = canvas.createSVGPoint(); point.x = event.clientX; point.y = event.clientY; const transformed = point.matrixTransform(canvas.getScreenCTM().inverse()); return { x: snap(transformed.x / SCALE), y: snap(transformed.y / SCALE) }; }
 
+  const dimensionLayer = document.querySelector("#sketch-dimensions");
+  const dimensionForm = document.querySelector("#dimension-form");
+  const dimensionDialog = dimensionForm.closest("dialog");
+  bindDialog(dimensionDialog, []);
+  let editedDimension;
+  function refreshDimensions() {
+    const features = activeType === "dimension" ? [...selected].map(id => project.features.find(f => f.id === id))
+      .filter(f => f && project.layers.some(l => l.id === f.layerId && l.visible)) : [];
+    if (features.length === 2) drawDistance(dimensionLayer, features[0], features[1], SCALE, edit);
+    else drawDimensions(dimensionLayer, features.length === 1 ? features[0] : null, SCALE, edit);
+    function edit(f,key,value,reference) {
+      if (project.layers.find(l => l.id === f.layerId)?.locked) { toast("Unlock the layer to edit this dimension.", "error"); return; }
+      editedDimension = {f,key,reference};
+      dimensionForm.querySelector("h2").textContent = "Edit " + key + " · " + f.name;
+      dimensionForm.elements.size.value = value;
+      dimensionDialog.showModal();
+      dimensionForm.elements.size.select();
+    }
+  }
+  dimensionForm.addEventListener("submit", event => {
+    event.preventDefault();
+    const value = dimensionForm.elements.size.valueAsNumber;
+    if (!(value > 0) || !Number.isFinite(value)) { toast("Enter a positive dimension.", "error"); return; }
+    const {f,key,reference} = editedDimension;
+    mutate(() => reference ? moveToDistance(reference,f,value) : resizeFeature(f,key,value), "Sketch dimension updated");
+    dimensionDialog.close();
+  });
   function render() {
     projectName.value = project.name; document.querySelector("#grid-size").value = String(project.canvas.grid); document.querySelector("#snap-enabled").checked = project.canvas.snap;
     geometry.replaceChildren(...project.features.map(renderFeature)); renderConnectionGuide();
@@ -355,6 +383,7 @@ function init(accountId) {
       button.disabled = !editable;
     });
     drawSketch();
+    refreshDimensions();
     solid.sync();
     document.querySelector("#selection-count").textContent = selected.size ? `${selected.size} selected` : "None";
     document.querySelectorAll('[data-action="duplicate"],[data-action="mirror"],[data-action="pattern"],[data-action="delete"]').forEach((button) => { button.disabled = !selected.size; });
@@ -468,13 +497,28 @@ function init(accountId) {
   }
 
   document.addEventListener("click", (event) => {
-    const componentButton=event.target.closest("[data-component]"); if(componentButton){document.querySelector('[aria-controls="canvas-2d"]').click();activeType=componentButton.dataset.component;sketchPoints=[];drawSketch();document.querySelectorAll(".tool").forEach((b)=>b.classList.toggle("is-active",b===componentButton));document.querySelector("#active-tool").textContent=activeType === "sketch-profile" ? "Click sketch corners" : `Place ${COMPONENTS[activeType].name}`;return;}
-    const selectButton=event.target.closest("[data-tool=select]"); if(selectButton){activeType=null;sketchPoints=[];drawSketch();document.querySelectorAll(".tool").forEach((b)=>b.classList.toggle("is-active",b===selectButton));document.querySelector("#active-tool").textContent="Select";}
+    const dimensionButton = event.target.closest("[data-tool=dimension]");
+    if (dimensionButton) {
+      document.querySelector('[aria-controls="canvas-2d"]').click();
+      activeType = "dimension"; sketchPoints = []; drawSketch();
+      document.querySelectorAll(".tool").forEach(b => b.classList.toggle("is-active", b === dimensionButton));
+      document.querySelector("#active-tool").textContent = "Select a feature · Shift-click another for spacing";
+      refreshDimensions(); return;
+    }
+    const componentButton=event.target.closest("[data-component]"); if(componentButton){document.querySelector('[aria-controls="canvas-2d"]').click();activeType=componentButton.dataset.component;sketchPoints=[];drawSketch();refreshDimensions();document.querySelectorAll(".tool").forEach((b)=>b.classList.toggle("is-active",b===componentButton));document.querySelector("#active-tool").textContent=activeType === "sketch-profile" ? "Click sketch corners" : `Place ${COMPONENTS[activeType].name}`;return;}
+    const selectButton=event.target.closest("[data-tool=select]"); if(selectButton){activeType=null;sketchPoints=[];drawSketch();refreshDimensions();document.querySelectorAll(".tool").forEach((b)=>b.classList.toggle("is-active",b===selectButton));document.querySelector("#active-tool").textContent="Select";}
     const treeSelection=event.target.closest("[data-select]"); if(treeSelection){selected=new Set([treeSelection.dataset.select]);render();}
     const visibility=event.target.closest("[data-layer-visible]"); if(visibility) mutate(()=>{const l=project.layers.find(x=>x.id===visibility.dataset.layerVisible);l.visible=!l.visible;},"Layer visibility updated");
     const lock=event.target.closest("[data-layer-lock]"); if(lock) mutate(()=>{const l=project.layers.find(x=>x.id===lock.dataset.layerLock);l.locked=!l.locked;},"Layer lock updated");
   });
   canvas.addEventListener("pointerdown", (event) => {
+    if (activeType === "dimension") {
+      if (dimensionLayer.contains(event.target)) return;
+      const feature = event.target.closest("[data-id]");
+      if (event.shiftKey && feature && selected.size === 1) selected.add(feature.dataset.id);
+      else selected = new Set(feature ? [feature.dataset.id] : []);
+      render(); return;
+    }
     if (activeType === "sketch-profile") {
       const {x, y} = svgPoint(event);
       if (sketchPoints.length >= 3 && Math.hypot(x-sketchPoints[0][0], y-sketchPoints[0][1]) < Math.max(.3, project.canvas.grid)) { finishSketch(); return; }
@@ -584,8 +628,8 @@ function init(accountId) {
   document.querySelector("#project-file").addEventListener("change",async(event)=>{const file=event.target.files[0];if(!file)return;try{const incoming=migrateProject(JSON.parse(await file.text()));snapshot();project=incoming;selected.clear();commit(`Opened ${file.name}`);}catch(error){toast(error.message,"error");}event.target.value="";});
   document.querySelectorAll("[data-export]").forEach((button)=>button.addEventListener("click",()=>{const type=button.dataset.export;if(type==="json")exportJSON();if(type==="svg")exportSVG();if(type==="png")exportPNG();if(type==="csv")exportCSV();if(type==="stl" || type==="glb"){exportDialog.close();solid.exportSolid(type);}}));
   function exportJSON(){downloadText(`${safeFilename(project.name)}.microcd.json`,JSON.stringify(project,null,2),"application/json");toast("Native project JSON downloaded");}
-  function exportSVG(){const clone=canvas.cloneNode(true);clone.querySelector("#selection-layer")?.remove();clone.querySelector("#sketch-overlay")?.remove();downloadText(`${safeFilename(project.name)}.svg`,new XMLSerializer().serializeToString(clone),"image/svg+xml");toast("SVG geometry downloaded");}
-  function exportPNG(){const clone=canvas.cloneNode(true);clone.querySelector("#selection-layer")?.remove();clone.querySelector("#sketch-overlay")?.remove();const svg=new XMLSerializer().serializeToString(clone);const image=new Image();image.onload=()=>{const out=document.createElement("canvas");out.width=1200;out.height=720;out.getContext("2d").drawImage(image,0,0);out.toBlob((blob)=>downloadBlob(`${safeFilename(project.name)}.png`,blob),"image/png");};image.src=`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;toast("Preparing PNG snapshot");}
+  function exportSVG(){const clone=canvas.cloneNode(true);clone.querySelector("#selection-layer")?.remove();clone.querySelector("#sketch-overlay")?.remove();clone.querySelector("#sketch-dimensions")?.remove();downloadText(`${safeFilename(project.name)}.svg`,new XMLSerializer().serializeToString(clone),"image/svg+xml");toast("SVG geometry downloaded");}
+  function exportPNG(){const clone=canvas.cloneNode(true);clone.querySelector("#selection-layer")?.remove();clone.querySelector("#sketch-overlay")?.remove();clone.querySelector("#sketch-dimensions")?.remove();const svg=new XMLSerializer().serializeToString(clone);const image=new Image();image.onload=()=>{const out=document.createElement("canvas");out.width=1200;out.height=720;out.getContext("2d").drawImage(image,0,0);out.toBlob((blob)=>downloadBlob(`${safeFilename(project.name)}.png`,blob),"image/png");};image.src=`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;toast("Preparing PNG snapshot");}
   function exportCSV(){const headers=["id","name","type","layer","x_mm","y_mm","rotation_deg","parameters_json"];const rows=project.features.map(f=>[f.id,f.name,f.type,project.layers.find(l=>l.id===f.layerId)?.name||"",f.position.x,f.position.y,f.rotation,JSON.stringify(f.parameters)]);downloadText(`${safeFilename(project.name)}-features.csv`,[headers,...rows].map(row=>row.map(csvCell).join(",")).join("\n"),"text/csv");toast("Feature list downloaded");}
   render(); updateHistoryButtons();
   let openAI = location.hash === "#modeler-ai";
