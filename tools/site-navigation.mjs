@@ -9,6 +9,6 @@ export function renderSiteNavigation(prefix = "") {
             <a href="${prefix}products.html">Research components <span>Find chips, fittings, tubing, and flow controls</span></a>
           </div>
         </details>
-        <a class="nav-primary-link" href="${prefix}about.html">About the team</a>
+        <a class="nav-primary-link" href="${prefix}about.html">About</a>
       </nav>`;
 }
