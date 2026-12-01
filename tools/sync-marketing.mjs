@@ -21,7 +21,7 @@ let count=0;for(const file of walk(root)){
  else if(relative==="products.html"||relative.startsWith("catalog/")){action="products.html#quote";label="Review basket";}
  const header='<header class="site-header"><a class="brand" href="'+prefix+'index.html#top" aria-label="MicroCD Labs home"><img class="brand-logo" src="'+prefix+'assets/microcd-labs-wordmark.svg?v=boxed" width="154" height="34" alt="MicroCD Labs"></a>'+renderSiteNavigation(prefix)+'<div class="header-actions"><a class="header-cta" href="'+prefix+action+'">'+label+'</a></div></header>';
  const finalHeader=relative==="motor-controller/index.html"?header.replace('<div class="header-actions">','<div class="header-actions"><button id="theme-toggle" class="app-quiet-button" type="button">Light theme</button>'):header;
- h=h.replace(/<header class="site-header">[\s\S]*?<\/header>/,finalHeader).replace(/<footer class="site-footer[^"]*">[\s\S]*?<\/footer>/,footer(prefix));
+ h=h.replace(/<header class="site-header">[\s\S]*?<\/header>/,finalHeader).replace(/<footer class="site-footer[^"]*">[\s\S]*?<\/footer>/,relative==="about.html" ? footer(prefix).replace('<p class="review-footer-note">', '<p class="review-footer-note">MicroCD Labs is a d/b/a of Karigari Home LLC. ') : footer(prefix));
  h=h.replace(/<script[^>]+id="ze-snippet"[\s\S]*?<\/script>/g,"");
  if(!h.includes("assets/marketing.css"))h=h.replace("</head>",'<link rel="stylesheet" href="'+prefix+'assets/marketing.css?v=20261106"></head>');
  const siteRevision=relative==="consultation.html"?"20261119-funnel":"20261108-flow1";
