@@ -116,5 +116,5 @@
 #layout-changes {max-height:9rem;overflow:auto}
 
 #sketch-dimensions path { fill: none; stroke: #126b73; stroke-width: 1; pointer-events: none; }
-#sketch-dimensions text { fill: #164951; stroke: white; stroke-width: 4px; paint-order: stroke; font: 600 13px system-ui; cursor: pointer; }
+#sketch-dimensions text { fill: #164951; stroke: white; stroke-width: 4px; paint-order: stroke; font: 600 13px var(--font); font-variant-numeric: tabular-nums; cursor: pointer; }
 #sketch-dimensions text:hover, #sketch-dimensions text:focus { fill: #a74400; text-decoration: underline; }
