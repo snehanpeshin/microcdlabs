@@ -61,7 +61,14 @@
       <section class="project-panel panel" aria-label="Project tree">
         <div class="panel__header"><h2>Project</h2><button class="icon-button" data-action="add-layer" title="Add layer">＋</button></div>
         <div class="project-name-row"><input id="project-name" aria-label="Project name" value="Untitled microfluidic project"><span id="save-state" class="help">Saved locally</span></div>
-        <details class="app-guide"><summary>First-use guide</summary><ol><li>Add components, then click the canvas to place them.</li><li>Select a feature to edit dimensions.</li><li>Review advisory geometry and connection checks.</li><li>Open 3D solid to inspect pockets and bosses. Export STL for the solid or native JSON to keep editing.</li></ol></details><div id="project-tree" class="project-tree" role="tree"></div>
+        <details class="app-guide"><summary>First-use guide</summary><ol><li>Add components, then click the canvas to place them.</li><li>Select a feature to edit dimensions.</li><li>Review advisory geometry and connection checks.</li><li>Open 3D solid to inspect pockets and bosses. Export STL for the solid or native JSON to keep editing.</li></ol><p><a href="?demo=channel">Try the one-minute channel design example</a></p></details>
+        <div id="channel-walkthrough" class="app-guide" hidden>
+          <strong>One-minute channel design</strong>
+          <ol><li>Select the inlet channel’s W label and change its width from 1.0 to 1.5 mm.</li>
+          <li>Open 3D solid and rotate the part to inspect the opening into the mixing chamber.</li>
+          <li>Open Export and choose STL to download the solid.</li></ol>
+          <p>This practice design saves separately. <a href="./">Return to my design</a></p>
+        </div><div id="project-tree" class="project-tree" role="tree"></div>
       </section>
 
       <section class="canvas-area">
@@ -149,7 +156,7 @@
             <label class="field">Connected anchor tolerance (mm)<input data-canvas="connectionTolerance" type="number" min="0.01" step="0.05"></label>
             <label class="field">Near-connection hint range (mm)<input data-canvas="nearConnectionTolerance" type="number" min="0.05" step="0.25"></label>
           </div>
-          <p><strong>Autosave:</strong> local browser storage after every change. Raw project state is never uploaded.</p>
+          <p><strong>Autosave</strong> saves edits in this browser. Choosing Draft design in Modeler AI sends your request, visible feature names and geometry, selection, canvas and stock dimensions, and design rules to OpenAI.</p>
           <p><a href="/modeler/core.html">Open archived 3D workspace</a></p>
           <p><strong>Schema:</strong> <code>microcd.modeler.project</code> v2 with v1 migration.</p>
           <p><a href="/docs/modeler-quick-start.md" target="_blank">Quick start</a> · <a href="/docs/methodology.md" target="_blank">Methods</a> · <a href="mailto:info@microcdlabs.com?subject=Modeler%20beta%20feedback">Feedback</a></p>
@@ -185,7 +192,7 @@
     <div class="dialog__body">
       <label for="layout-request">Describe a part or a change to your sketch</label>
       <textarea id="layout-request" rows="3" maxlength="1800" placeholder="Add a rectangular mounting boss with four through-holes. Put one hole near each corner."></textarea>
-      <p>Draft sends your request, visible feature geometry and names, selection, stock dimensions, and design rules to OpenAI.</p>
+      <p>Choosing Draft design sends your request, visible feature names and geometry, selection, canvas and stock dimensions, and design rules to OpenAI. You can review the proposal before applying it.</p>
       <button type="button" class="button" id="layout-draft">Draft design</button>
       <p id="layout-status" role="status"></p>
       <a id="layout-login" href="https://labops.microcdlabs.com/login?next=%2Fauth%2Ftool-return%3Ftool%3Dmodeler" hidden>Sign in to draft a design</a>

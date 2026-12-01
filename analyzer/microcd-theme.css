@@ -1,3 +1,11 @@
+@font-face {
+  font-family: Inter;
+  src: url("/assets/fonts/inter-latin-wght.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 :root {
   --mcd-ink: #17202c;
   --mcd-muted: #5f6b79;
