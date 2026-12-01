@@ -7495,3 +7495,12 @@ body {
   .disc-visual-heading { font-size: .66rem; }
   .disc-workflow-steps li { font-size: .68rem; }
 }
+
+.scope-note {
+  margin: 1.25rem 0;
+  padding: .85rem 1rem;
+  border-left: 3px solid var(--teal);
+  background: var(--soft);
+  color: var(--ink);
+}
+.scope-note p { margin: .25rem 0 0; }
