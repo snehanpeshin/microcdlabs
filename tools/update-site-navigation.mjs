@@ -25,10 +25,7 @@ for (const file of collectHtmlFiles(root)) {
   const relativeDirectory = path.relative(root, path.dirname(file));
   const depth = relativeDirectory ? relativeDirectory.split(path.sep).length : 0;
   const prefix = "../".repeat(depth);
-  const nextHtml = html
-    .replace(navigationPattern, renderSiteNavigation(prefix))
-    .replace(/site\.js\?v=[^"]+/g, "site.js?v=20261106")
-    .replace(/chat-widget\.js\?v=[^"]+/g, "chat-widget.js?v=20261106");
+  const nextHtml = html.replace(navigationPattern, renderSiteNavigation(prefix));
 
   if (nextHtml !== html) {
     fs.writeFileSync(file, nextHtml);
