@@ -1,3 +1,7 @@
 .clair-film { margin: 0; min-width: 0; }
 .clair-film video { display: block; width: 100%; height: auto; border-radius: 12px; }
 .clair-film figcaption { margin-top: .65rem; font-size: .875rem; line-height: 1.5; }
+
+.clair-film figcaption a { color: inherit; text-decoration: underline; text-underline-offset: .18em; }
+.review-hero .clair-film figcaption { color: #e0ede6; }
+.review-flow-section .clair-film figcaption { color: #2a4244; }
