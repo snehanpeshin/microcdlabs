@@ -41,7 +41,7 @@
       if (url.origin !== origin) return 'external';
       const path = url.pathname.replace(/\/index\.html$/, '/').replace(/\.html$/, '').replace(/\/+$/, '') || '/';
       if (path === '/') return 'home';
-      if (['/services', '/microfluidic-consulting', '/diagnostic-cartridge-design', '/engineering-prototyping'].includes(path)) return 'services';
+      if (['/channel-junction-review', '/services', '/microfluidic-consulting', '/diagnostic-cartridge-design', '/engineering-prototyping'].includes(path)) return 'services';
       if (path === '/products' || path === '/kits' || path.startsWith('/catalog/') || path.startsWith('/microfluidic-')) return 'components';
       if (path === '/clair' || path.startsWith('/clair/')) return 'clair';
       if (['/tools', '/modeler', '/analyzer', '/motor-controller', '/diagnostics', '/platform'].some(page => path === page || path.startsWith(page + '/'))) return 'tools';

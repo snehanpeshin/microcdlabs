@@ -255,6 +255,7 @@ function initProjectInquiryForm() {
     sourcing: "Supplier or manufacturing coordination",
     "microfluidic-development": "Microfluidic product development",
     "diagnostic-development": "Diagnostic cartridge or consumable",
+    "cartridge-review": "Diagnostic cartridge or consumable",
     "diagnostic-cartridge": "Diagnostic cartridge or consumable",
     diagnostics: "Diagnostic cartridge or consumable",
     "lab-on-disc": "Lab-on-disc or centrifugal microfluidics",
@@ -283,7 +284,12 @@ function initProjectInquiryForm() {
     stage.required = false;
     heading.textContent = !purpose.value ? "Start your enquiry" : labops ? "Connect your team’s LabOps workflows." : sourcing ? "Discuss sourcing or manufacturing coordination." : human ? "Discuss human oral-health research." : vet ? "Discuss veterinary clinic workflow." : research ? "Explore a research collaboration." : "What engineering decision comes next?";
     description.textContent = labops ? "Tell us your team size, priority workflows, and current review or traceability challenge. We will discuss workspace access, intended use, and next steps." : sourcing ? "Share the component or supplier question, required specifications, quantity, destination, and compatibility needs. For component-specific requirements, use the enquiry list." : human ? "Tell us about your periodontal assessment or saliva-research question and where professional input could help." : vet ? "Tell us about oral assessment, saliva collection, or the practical evidence your clinic would need." : research ? "Share the scientific question, methods, or expertise you would like to discuss." : "Share the technical challenge and the decision or deliverable your team needs. A finished scope is not required.";
-    const label = labops ? "Team workflow question" : sourcing ? "Sourcing question" : human ? "Research question" : vet ? "Clinic or workflow question" : research ? "Collaboration question" : "Technical question";
+    const reviewingCartridge = requested === "cartridge-review" && purpose.value === aliases["cartridge-review"];
+    if (reviewingCartridge) {
+      heading.textContent = "Request a cartridge design review";
+      description.textContent = "Describe the decision and any non-confidential constraints. We’ll agree on the review scope and deliverable before work begins.";
+    }
+    const label = reviewingCartridge ? "What decision does your next prototype need to support?" : labops ? "Team workflow question" : sourcing ? "Sourcing question" : human ? "Research question" : vet ? "Clinic or workflow question" : research ? "Collaboration question" : "Technical question";
     messageLabel.replaceChildren(document.createTextNode(label + " "));
     const star = document.createElement("span"); star.setAttribute("aria-hidden", "true"); star.textContent = "*"; messageLabel.append(star);
     message.placeholder = human ? "Which research question or assessment workflow would you like to discuss?" : vet ? "What would you like to discuss about canine oral assessment, collection, or clinic workflow?" : "What are you trying to resolve, and what next step would be useful?";
@@ -300,6 +306,7 @@ function initProjectInquiryForm() {
     const field = document.getElementById(error.dataset.errorFor);
     if (field && error.id) field.setAttribute("aria-describedby", error.id);
   });
+  if (requested === "cartridge-review") form.querySelector("#preferredNextStep").value = "Written technical review";
   adaptPurpose();
   purpose.addEventListener("change", adaptPurpose);
   document.querySelectorAll(".mcd-inquiry-paths a").forEach(link => {
