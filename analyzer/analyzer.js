@@ -140,7 +140,7 @@ function init(){
     if(["validate","report"].includes(stage)&&!state.metrics){toast("Run analysis before reviewing or reporting results.","error");stage=ready?"analyze":"import";}
     document.querySelectorAll(".stage,.stage-panel").forEach(el=>{const active=(el.dataset.stage||el.dataset.stagePanel)===stage;el.classList.toggle("is-active",active);if(el.classList.contains("stage-panel"))el.hidden=!active;});
     location.hash=stage;updateReadiness();if(stage==="report")renderReport();
-    const heading=document.querySelector('.stage-panel.is-active h1');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
+    const heading=document.querySelector('.stage-panel.is-active .stage-heading h2');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
     window.scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
   }
   document.querySelectorAll("[data-stage],[data-next]").forEach(button=>button.addEventListener("click",()=>go(button.dataset.stage||button.dataset.next)));

@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { renderSiteNavigation } from "./site-navigation.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const buildDate = "2026-11-22";
+const buildDate = new Date().toISOString().slice(0, 10);
 const siteUrl = "https://www.microcdlabs.com";
 
 const categoryDefinitions = [
@@ -157,7 +157,15 @@ function fallbackImage(product, prefix = "../") {
   return `${prefix}${assets[product.category] || assets.microfluidics}`;
 }
 
+const serviceDescriptions = {
+  "technical-sourcing-service": "Get help sourcing pumps, tubing, fittings, chips, or sensors for a specific parts list. Share your interface requirements and operating conditions for review.",
+  "microfluidic-supplier-search-package": "Request a supplier shortlist for a microfluidic component or setup. Compare vendor capabilities against your specifications and discuss a recommendation memo.",
+  "diagnostic-oem-match-package": "Find potential OEM or contract manufacturing partners for diagnostic consumables and assay hardware. Request a capability comparison and introduction materials.",
+  "oem-microfluidic-device-ux-package": "Map priming, valve settings, and assay timing into an operator workflow for your microfluidic instrument. Discuss a workflow review with MicroCD Labs."
+};
+
 function uniqueDescription(product) {
+  if (serviceDescriptions[product.id]) return serviceDescriptions[product.id];
   const suffix = ` Review ${product.subclass.toLowerCase()} options, specifications, documentation, and quote requirements for research use.`;
   return `${product.description}${suffix}`.slice(0, 230);
 }
@@ -349,21 +357,22 @@ function updateSitemap() {
     catalog.products.map((product) => `${siteUrl}/catalog/${product.id}.html`),
   );
   const currentEntries = [...current.matchAll(/<url>\s*<loc>([^<]+)<\/loc>(?:\s*<lastmod>([^<]+)<\/lastmod>)?[\s\S]*?<\/url>/g)]
-    .map((match) => ({ loc: match[1], lastmod: match[2] || buildDate }))
+    .map((match) => ({ loc: match[1], lastmod: match[2] }))
     .filter((entry) => !entry.loc.includes("daily-wellness-lens-instructions"))
     .filter((entry) => !entry.loc.includes("/catalog/") || activeCatalogUrls.has(entry.loc));
   const byLocation = new Map(currentEntries.map((entry) => [entry.loc, entry]));
 
-  for (const definition of categoryDefinitions) {
-    byLocation.set(`${siteUrl}/${definition.slug}/`, { loc: `${siteUrl}/${definition.slug}/`, lastmod: buildDate });
-  }
-  for (const product of catalog.products) {
-    byLocation.set(`${siteUrl}/catalog/${product.id}.html`, { loc: `${siteUrl}/catalog/${product.id}.html`, lastmod: buildDate });
+  const catalogLocations = [
+    ...categoryDefinitions.map(definition => `${siteUrl}/${definition.slug}/`),
+    ...activeCatalogUrls,
+  ];
+  for (const loc of catalogLocations) {
+    if (!byLocation.has(loc)) byLocation.set(loc, { loc, lastmod: buildDate });
   }
 
   const entries = [...byLocation.values()]
     .sort((a, b) => a.loc.localeCompare(b.loc))
-    .map((entry) => `  <url>\n    <loc>${entry.loc}</loc>\n    <lastmod>${entry.lastmod}</lastmod>\n  </url>`)
+    .map((entry) => `  <url>\n    <loc>${entry.loc}</loc>${entry.lastmod ? `\n    <lastmod>${entry.lastmod}</lastmod>` : ""}\n  </url>`)
     .join("\n");
   fs.writeFileSync(sitemapPath, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`);
 }
