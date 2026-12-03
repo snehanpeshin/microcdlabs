@@ -81,6 +81,37 @@ export function createChannelDemo() {
   return project;
 }
 
+export function createSerpentineDemo() {
+  const project = createProject("Practice — serpentine channel");
+  const layer = project.layers[0].id;
+  const channel = makeFeature("serpentine", {x:100, y:60}, layer);
+  const half = channel.parameters.length / 2;
+  project.features = [
+    makeFeature("inlet", {x:100-half, y:60}, layer),
+    channel,
+    makeFeature("outlet", {x:100+half, y:60}, layer)
+  ];
+  return project;
+}
+
+export function createFixtureDemo() {
+  const project = createProject("Practice — mounting fixture");
+  const layer = project.layers[0].id;
+  const seat = makeFeature("rectangular-chamber", {x:100, y:60}, layer);
+  seat.name = "Recessed seat";
+  project.features = [seat];
+  for (const x of [84,116]) {
+    for (const y of [49,71]) {
+      const hole = makeFeature("circular-chamber", {x,y}, layer);
+      hole.name = "Mounting hole";
+      hole.parameters.diameter = 3;
+      hole.throughAll = true;
+      project.features.push(hole);
+    }
+  }
+  return project;
+}
+
 export function migrateProject(input) {
   if (!input || typeof input !== "object") throw new Error("Project must be a JSON object.");
   if (input.schema === PROJECT_SCHEMA && input.version === 2) return normalizeProject(input);
@@ -302,16 +333,18 @@ function finite(value, fallback) { const number = Number(value); return Number.i
 if (typeof document !== "undefined") mountToolAccount("modeler").then(init);
 
 function init(accountId) {
-  const isChannelDemo = new URLSearchParams(location.search).get("demo") === "channel";
+  const requestedDemo = new URLSearchParams(location.search).get("demo");
+  const examples = {channel:createChannelDemo, serpentine:createSerpentineDemo, fixture:createFixtureDemo};
+  const demo = Object.hasOwn(examples, requestedDemo) ? requestedDemo : null;
   const projectKey = accountId ? GUEST_STORAGE_KEY + ":" + accountId : GUEST_STORAGE_KEY;
-  const STORAGE_KEY = isChannelDemo ? projectKey + ":channel-demo" : projectKey;
+  const STORAGE_KEY = demo ? projectKey + ":" + demo + "-demo" : projectKey;
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("/modeler/sw.js").catch(() => {});
   setupTabs();
   document.querySelector("#modeler-leave").addEventListener("click",()=>{
     try{localStorage.setItem(STORAGE_KEY,JSON.stringify(project));}catch{if(!confirm("Storage is unavailable. Download native JSON first to keep this design. Leave anyway?"))return;}location.href="/tools.html";
   });
 
-  let project = isChannelDemo ? createChannelDemo() : recoverProject(); let selected = new Set(); let activeType = null; let history = []; let future = []; let dragging = null;
+  let project = demo ? examples[demo]() : recoverProject(); let selected = new Set(); let activeType = null; let history = []; let future = []; let dragging = null;
   const canvas = document.querySelector("#design-canvas"); const geometry = document.querySelector("#geometry-layer"); const selectionLayer = document.querySelector("#selection-layer");
   let sketchPoints = [];
   const sketchActions = document.querySelector("#sketch-actions");
@@ -330,6 +363,13 @@ function init(accountId) {
     getSelection: () => selected,
     selectFeature: id => { selected = new Set(id ? [id] : []); render(); },
     changeStock: (key, value) => mutate(() => { project.stock[key] = value; }, "Stock updated"),
+    onStlExport: () => {
+      if (demo !== "channel") return;
+      const link = document.querySelector("#demo-review-link");
+      const url = new URL(link.href);
+      url.searchParams.set("utm_content", "after_stl_export");
+      link.href = url.href;
+    },
     loadExample: () => runAction("example")
   });
 
@@ -649,7 +689,7 @@ function init(accountId) {
   function exportSVG(){const clone=canvas.cloneNode(true);clone.querySelector("#selection-layer")?.remove();clone.querySelector("#sketch-overlay")?.remove();clone.querySelector("#sketch-dimensions")?.remove();downloadText(`${safeFilename(project.name)}.svg`,new XMLSerializer().serializeToString(clone),"image/svg+xml");toast("SVG geometry downloaded");}
   function exportPNG(){const clone=canvas.cloneNode(true);clone.querySelector("#selection-layer")?.remove();clone.querySelector("#sketch-overlay")?.remove();clone.querySelector("#sketch-dimensions")?.remove();const svg=new XMLSerializer().serializeToString(clone);const image=new Image();image.onload=()=>{const out=document.createElement("canvas");out.width=1200;out.height=720;out.getContext("2d").drawImage(image,0,0);out.toBlob((blob)=>downloadBlob(`${safeFilename(project.name)}.png`,blob),"image/png");};image.src=`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;toast("Preparing PNG snapshot");}
   function exportCSV(){const headers=["id","name","type","layer","x_mm","y_mm","rotation_deg","parameters_json"];const rows=project.features.map(f=>[f.id,f.name,f.type,project.layers.find(l=>l.id===f.layerId)?.name||"",f.position.x,f.position.y,f.rotation,JSON.stringify(f.parameters)]);downloadText(`${safeFilename(project.name)}-features.csv`,[headers,...rows].map(row=>row.map(csvCell).join(",")).join("\n"),"text/csv");toast("Feature list downloaded");}
-  if (isChannelDemo) {
+  if (demo === "channel") {
     selected.add(project.features[1].id);
     document.querySelector("#channel-walkthrough").hidden = false;
     document.querySelector('[data-tool="dimension"]').click();
@@ -657,6 +697,7 @@ function init(accountId) {
   render(); updateHistoryButtons();
   let openAI = location.hash === "#modeler-ai";
   try {openAI ||= sessionStorage.getItem("microcd-return-to-ai") === "1"; sessionStorage.removeItem("microcd-return-to-ai");} catch {}
+  if (demo && demo !== "channel") document.querySelector("#practice-return").hidden = false;
   if (openAI || location.hash === "#solid") document.querySelector('[aria-controls="solid-panel"]').click();
   if (openAI) document.querySelector("#modeler-ai").click();
 }

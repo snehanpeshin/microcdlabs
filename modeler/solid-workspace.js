@@ -1,7 +1,7 @@
 import { binaryGLB, binarySTL, DEFAULT_STOCK, solidInputs } from "./solid-geometry.js";
 import { downloadBlob, safeFilename, toast } from "../assets/scientific-ui.js?v=2.2.0-beta.1";
 
-export function attachSolidWorkspace({ getProject, getSelection, selectFeature, changeStock, loadExample }) {
+export function attachSolidWorkspace({ getProject, getSelection, selectFeature, changeStock, loadExample, onStlExport }) {
   const panel = document.querySelector("#solid-panel");
   const tab = document.querySelector('[aria-controls="solid-panel"]');
   const status = panel.querySelector("[data-solid-status]");
@@ -32,6 +32,7 @@ export function attachSolidWorkspace({ getProject, getSelection, selectFeature, 
       return;
     }
     downloadBlob(`${name}-solid-mm.stl`, new Blob([binarySTL(mesh)], { type: "model/stl" }));
+    onStlExport?.();
     toast("3D solid downloaded in millimetres.");
   }
   function fail(message) {
