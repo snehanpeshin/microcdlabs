@@ -1,0 +1,41 @@
+# Deploy the same validated static bundle used by AWS Amplify.
+[build]
+  command = "npm run verify && npm run package:site"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[build.processing]
+  skip_processing = true
+
+# Preserve the existing static-site security policy.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(self), microphone=(), geolocation=()"
+
+[[headers]]
+  for = "/"
+  [headers.values]
+    Cache-Control = "public, max-age=0, s-maxage=300, must-revalidate"
+
+[[headers]]
+  for = "/*.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, s-maxage=300, must-revalidate"
+
+[[headers]]
+  for = "/assets/inquiry-config.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+# Mirror the live site's not-found fallback without masking real files.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 404
+  force = false
