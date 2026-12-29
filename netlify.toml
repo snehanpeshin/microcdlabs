@@ -1,0 +1,3 @@
+[build]
+  command = "node tools/package-static-site.mjs"
+  publish = "dist"

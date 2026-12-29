@@ -1,6 +1,6 @@
 import { drawDimensions, drawDistance, moveToDistance, resizeFeature } from "./sketch-dimensions.js";
-import {attachLayoutAssistant} from "./layout-assistant.js";
-import { mountToolAccount } from "../assets/tool-account.js";
+
+import { mountToolAccount } from "../assets/tool-account.js?v=local1";
 import { APP_VERSION, bindDialog, downloadBlob, downloadText, safeFilename, setupTabs, toast } from "../assets/scientific-ui.js?v=2.2.0-beta.1";
 
 import { attachWellPattern } from "./well-pattern.js";
@@ -352,8 +352,8 @@ function init(accountId) {
   const projectName = document.querySelector("#project-name"); const exportDialog = document.querySelector("#export-dialog");
   document.querySelector('[data-action="labops"]').addEventListener("click", () => {
     exportJSON();
-    window.open("https://labops.microcdlabs.com/app/engineering-handoff", "_blank", "noopener,noreferrer");
-    toast("Design snapshot downloaded. Select it in LabOps to finish the handoff.");
+
+    toast("Design snapshot downloaded. Keep this file for later import.");
   });
   bindDialog(exportDialog, [document.querySelector('[data-action="export"]')]);
   document.querySelector(".version").textContent = `v${APP_VERSION}`;
@@ -373,12 +373,8 @@ function init(accountId) {
     loadExample: () => runAction("example")
   });
 
-  attachLayoutAssistant({
-    getProject: () => project, getSelection: () => selected, components: COMPONENTS, makeFeature,
-    apply(candidate, ids) {
-      mutate(() => { project.features = candidate.features; selected = new Set(ids); }, "AI proposal applied");
-    }
-  });
+  // Cloud layout assistant suspended.
+
   attachWellPattern({
     getProject: () => project,
     makeFeature,
