@@ -1391,7 +1391,7 @@ async function submitSourcingRequest(event) {
   renderQuote(false);
 
   try {
-    await quoteDelivery.deliver(quoteEndpoint, payload);
+    await quoteDelivery.deliver(quoteEndpoint, payload, fetch, "quote");
   } catch (error) {
     if (error.status === 429) {
       quoteSubmissionStatus.textContent = "Online submission is busy. Wait a moment and try again, or send your request by email.";

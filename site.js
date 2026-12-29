@@ -232,7 +232,7 @@ function initProjectInquiryForm() {
   function recordStart() {
     if (started) return;
     started = true;
-    delivery?.recordInteraction?.(deliveryConfig, 'start', source);
+
   }
   if (online) {
     form.querySelector(".project-inquiry-actions").prepend(submit);
@@ -368,7 +368,7 @@ function initProjectInquiryForm() {
   form.addEventListener("submit", async event => {
     event.preventDefault();
     if (sending || sent) return;
-    if (online) delivery?.recordInteraction?.(deliveryConfig, "submit", source);
+
     const inquiry = prepare();
     if (!inquiry) return;
     if (online) {
@@ -381,12 +381,12 @@ function initProjectInquiryForm() {
       const enabled = Array.from(form.querySelectorAll("input, select, textarea, button")).filter(el => !el.disabled && el !== submit);
       enabled.forEach(el => { el.disabled = true; });
       try {
-        const result = await delivery.deliver(deliveryConfig.endpoint, payload);
+        await delivery.deliver(deliveryConfig.endpoint, payload);
         sent = true;
-        setFormStatus(status, "Your inquiry was accepted for email delivery to MicroCD Labs. We will follow up by email. Reference: " + result.receipt, "success");
+        setFormStatus(status, "Your inquiry was submitted. We will follow up by email.", "success");
         submit.textContent = "Inquiry submitted";
-        // Measurement must never change the confirmed delivery result.
-        try { delivery.track(deliveryConfig, result.receipt, window.gtag); } catch { /* tracking may be blocked */ }
+
+
       } catch (error) {
         setFormStatus(status, error.name === "TypeError" ? "Delivery could not be confirmed. Your details are still here; contact info@microcdlabs.com before retrying if unsure." : error.message, "error");
         enabled.forEach(el => { el.disabled = false; });

@@ -1,4 +1,4 @@
-import { mountToolAccount } from "../assets/tool-account.js";
+import { mountToolAccount } from "../assets/tool-account.js?v=local1";
 import { downloadText, safeFilename, sha256, toast } from "../assets/scientific-ui.js?v=2.1.0-beta.5";
 
 import { ANALYZER_RELEASE as APP_VERSION } from "../assets/tool-definitions.js?v=2.1.0-beta.5";
@@ -213,8 +213,8 @@ function init(){
     const analysis = { ...manifest(), rawObservations: state.raw, processedObservations: state.processed };
     const name = safeFilename(analysis.experimentName, "kinetic-analysis");
     downloadText(`${name}-labops-analysis.json`, JSON.stringify(analysis, null, 2), "application/json");
-    window.open("https://labops.microcdlabs.com/app/engineering-handoff", "_blank", "noopener,noreferrer");
-    toast("Analysis snapshot downloaded. Select it in LabOps to finish the handoff.");
+
+    toast("Analysis snapshot downloaded. Keep this file for later import.");
   });
   const startUrl = new URL(location.href);
   const startWithDemo = startUrl.searchParams.get("demo") === "1";
